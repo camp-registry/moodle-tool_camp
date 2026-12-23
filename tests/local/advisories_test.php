@@ -46,6 +46,9 @@ final class advisories_test extends \advanced_testcase {
     /**
      * The vectors in tests/fixtures/matcher-vectors.json.
      *
+     * camp-tools holds the same file as tests/fixtures/advisory-matcher-vectors.json,
+     * so both matchers are held to the same cases.
+     *
      * @return array
      */
     public static function vector_provider(): array {
