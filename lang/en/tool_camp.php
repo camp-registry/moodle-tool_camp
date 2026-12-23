@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['advisoryemailintro'] = 'The CAMP plugin repository has published security advisories that affect plugins installed on this site. This site checked the public advisory feed and matched it against its own installed plugins; no information about this site was sent anywhere.';
-$string['advisoryemailline'] = '{$a->severity}: {$a->component} {$a->release} — {$a->title} ({$a->id}, published by repository "{$a->repo}"; affects {$a->affected}). Details: {$a->link}';
+$string['advisoryemailline'] = '{$a->severity}: {$a->component} {$a->release}, "{$a->title}" ({$a->id}, published by repository "{$a->repo}"; affects {$a->affected}). Details: {$a->link}';
 $string['advisoryemailoutro'] = 'Review each advisory and update or disable the affected plugins. You will not be emailed again about these advisories.';
 $string['advisoryemailsubject'] = 'Security advisories affect {$a->count} installed plugin(s) on {$a->site}';
 $string['alsoavailablefrom'] = 'also in: {$a}';

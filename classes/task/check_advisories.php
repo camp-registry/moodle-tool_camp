@@ -90,35 +90,15 @@ class check_advisories extends \core\task\scheduled_task {
      * @return bool true if at least one email was sent
      */
     protected function notify_admins(array $matches): bool {
-        global $SITE;
-
-        $lines = [];
-        foreach ($matches as $match) {
-            $advisory = $match['advisory'];
-            $lines[] = get_string('advisoryemailline', 'tool_camp', (object) [
-                'component' => $match['component'],
-                'release' => $match['release'],
-                'severity' => strtoupper((string) ($advisory['severity'] ?? '')),
-                'id' => (string) ($advisory['advisoryId'] ?? ''),
-                'title' => (string) ($advisory['title'] ?? ''),
-                'affected' => (string) ($advisory['affectedVersions'] ?? ''),
-                'link' => (string) ($advisory['link'] ?? ''),
-                'repo' => $match['repo'],
-            ]);
-        }
-
-        $subject = get_string('advisoryemailsubject', 'tool_camp', (object) [
-            'count' => count($matches),
-            'site' => format_string($SITE->fullname),
-        ]);
-        $body = get_string('advisoryemailintro', 'tool_camp')
-            . "\n\n" . implode("\n\n", $lines) . "\n\n"
-            . get_string('advisoryemailoutro', 'tool_camp');
+        $message = $this->build_message($matches);
+        // Moodle's email_to_user() reads the text body as HTML when it makes
+        // the text part, so the text has to be escaped to come out as written.
+        $text = $this->escape($message['text']);
 
         $sent = 0;
         $failed = 0;
         foreach (get_admins() as $admin) {
-            if (email_to_user($admin, \core_user::get_noreply_user(), $subject, $body)) {
+            if (email_to_user($admin, \core_user::get_noreply_user(), $message['subject'], $text, $message['html'])) {
                 $sent++;
             } else {
                 $failed++;
@@ -127,5 +107,70 @@ class check_advisories extends \core\task\scheduled_task {
         mtrace("tool_camp: notified $sent administrator(s)"
             . ($failed ? ", $failed email(s) failed to send" : '') . '.');
         return $sent > 0;
+    }
+
+    /**
+     * Build the email about newly matched advisories.
+     *
+     * The feed is untrusted: no value from it is markup in the HTML body, and
+     * its link is only a link there when it is an http or https URL.
+     *
+     * @param array $matches from {@see advisories::affecting_installed}
+     * @return array of 'subject', 'text' (plain, not escaped) and 'html'
+     */
+    protected function build_message(array $matches): array {
+        global $SITE;
+
+        $intro = get_string('advisoryemailintro', 'tool_camp');
+        $outro = get_string('advisoryemailoutro', 'tool_camp');
+
+        $text = [$intro];
+        $html = [$this->escape($intro)];
+        foreach ($matches as $match) {
+            $advisory = $match['advisory'];
+            $values = [
+                'component' => $match['component'],
+                'release' => $match['release'],
+                'severity' => strtoupper((string) ($advisory['severity'] ?? '')),
+                'id' => (string) ($advisory['advisoryId'] ?? ''),
+                'title' => (string) ($advisory['title'] ?? ''),
+                'affected' => (string) ($advisory['affectedVersions'] ?? ''),
+                'link' => (string) ($advisory['link'] ?? ''),
+                'repo' => $match['repo'],
+            ];
+            // One line per value, so that a value cannot pass for another paragraph of the text.
+            $values = array_map(fn(string $value): string => trim(preg_replace('/[ \t\r\n\f\v]+/', ' ', $value)), $values);
+            $text[] = get_string('advisoryemailline', 'tool_camp', (object) $values);
+
+            $escaped = array_map([$this, 'escape'], $values);
+            if (preg_match('~^https?://[^ ]+$~i', $values['link'])) {
+                $escaped['link'] = '<a href="' . $escaped['link'] . '">' . $escaped['link'] . '</a>';
+            }
+            $html[] = get_string('advisoryemailline', 'tool_camp', (object) $escaped);
+        }
+        $text[] = $outro;
+        $html[] = $this->escape($outro);
+
+        return [
+            'subject' => get_string('advisoryemailsubject', 'tool_camp', (object) [
+                'count' => count(array_unique(array_column($matches, 'component'))),
+                'site' => format_string($SITE->fullname),
+            ]),
+            'text' => implode("\n\n", $text),
+            'html' => '<p>' . implode("</p>\n<p>", $html) . '</p>',
+        ];
+    }
+
+    /**
+     * Escape plain text for HTML.
+     *
+     * Not s(), which leaves numeric character references as they are: "&#60;"
+     * in a title would then be shown as "<".
+     *
+     * @param string $value
+     * @return string
+     */
+    protected function escape(string $value): string {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401);
     }
 }
