@@ -44,7 +44,8 @@ class installer {
         return get_string('confirminstall', 'tool_camp', (object) [
             'component' => s($definition['extra']['camp']['component']),
             'version' => s(repository::display_version($definition)),
-            'shasum' => s($definition['extra']['camp']['zip-sha256']),
+            // The hash is one 64-character word: let it wrap, or the end of it is cut off by the confirm box.
+            'shasum' => \html_writer::span(s($definition['extra']['camp']['zip-sha256']), 'text-break'),
         ]);
     }
 
