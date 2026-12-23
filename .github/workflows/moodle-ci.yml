@@ -57,7 +57,6 @@ jobs:
 
       - name: Moodle PHPDoc Checker
         run: moodle-plugin-ci phpdoc --max-warnings 0
-        continue-on-error: true
 
       - name: Validity checks
         run: moodle-plugin-ci validate
@@ -67,4 +66,3 @@ jobs:
 
       - name: PHPUnit
         run: moodle-plugin-ci phpunit
-        continue-on-error: true

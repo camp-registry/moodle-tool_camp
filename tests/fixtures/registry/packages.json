@@ -1,0 +1,615 @@
+{
+  "available-packages": [
+    "fernhollow/moodle-block_tidetable",
+    "fernhollow/moodle-local_driftwood",
+    "fernhollow/moodle-local_foggyglen",
+    "fernhollow/moodle-local_pebblecount",
+    "fernhollow/moodle-local_quietharbour",
+    "fernhollow/moodle-mod_lanternquiz",
+    "fernhollow/moodle-qtype_stepstone",
+    "fernhollow/moodle-report_oldmill",
+    "fernhollow/moodle-theme_birchbark",
+    "fernhollow/moodle-tool_mossgarden"
+  ],
+  "metadata-url": "/p2/%package%.json",
+  "packages": {
+    "fernhollow/moodle-block_tidetable": {
+      "1.10.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/block_tidetable/block_tidetable-1.10.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "block_tidetable",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026122309.10,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.10.0",
+            "zip-sha256": "fe4f36dfc4b7ade7fbae1409d47cf16179755455325d6af851aabc9112b86186"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-block_tidetable",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-block",
+        "version": "1.10.0"
+      },
+      "1.9.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/block_tidetable/block_tidetable-1.9.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "block_tidetable",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026122309.20,
+            "published": "2026-03-02T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.9.0",
+            "zip-sha256": "5cb40a460c96c285449d046ede21f6008a31edda4e4f25390c137614a569f70d"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-block_tidetable",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-02T12:00:00Z",
+        "type": "moodle-block",
+        "version": "1.9.0"
+      }
+    },
+    "fernhollow/moodle-local_driftwood": {
+      "1.0.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/local_driftwood/local_driftwood-1.0.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "local_driftwood",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026010100,
+            "published": "2026-01-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.0.0",
+            "zip-sha256": "8a868dc400505fbf15e41c48dd9cced8c1c3a8ca560fc095b4f81446186bfa22"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-local_driftwood",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-01-01T12:00:00Z",
+        "type": "moodle-local",
+        "version": "1.0.0"
+      },
+      "1.1.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/local_driftwood/local_driftwood-1.1.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "local_driftwood",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026030100,
+            "published": "2099-01-01T00:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.1.0",
+            "zip-sha256": "5fe41476020f3db93e77ee227befe73eac1365ce55202d21fb9c84277ec8b6d8"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-local_driftwood",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2099-01-01T00:00:00Z",
+        "type": "moodle-local",
+        "version": "1.1.0"
+      }
+    },
+    "fernhollow/moodle-local_foggyglen": {
+      "1.0.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/local_foggyglen/local_foggyglen-1.0.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "local_foggyglen",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026020100,
+            "published": "2026-02-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.0.0",
+            "zip-sha256": "620ebe9b632598e6d47128326b582882b653b8c33a548c22b89944c0294fdc66"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-local_foggyglen",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-02-01T12:00:00Z",
+        "type": "moodle-local",
+        "version": "1.0.0"
+      },
+      "1.1.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/local_foggyglen/local_foggyglen-1.1.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "local_foggyglen",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026030100,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.1.0"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-local_foggyglen",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-local",
+        "version": "1.1.0"
+      }
+    },
+    "fernhollow/moodle-local_pebblecount": {
+      "1.0.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/local_pebblecount/local_pebblecount-1.0.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "local_pebblecount",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026010100,
+            "published": "2026-01-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.0.0",
+            "zip-sha256": "6786385c813f8acc49067684f06ac70e894dfe4ce3425310dd8a74e484841284"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-local_pebblecount",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-01-01T12:00:00Z",
+        "type": "moodle-local",
+        "version": "1.0.0"
+      },
+      "1.2.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/local_pebblecount/local_pebblecount-1.2.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "local_pebblecount",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026030100,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.2.0",
+            "zip-sha256": "61244f902ca255a17857fc647b703ce346e0462d1a55c01e45b5514d2ca35df6"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-local_pebblecount",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-local",
+        "version": "1.2.0"
+      },
+      "1.1.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/local_pebblecount/local_pebblecount-1.1.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "local_pebblecount",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026020100,
+            "published": "2026-02-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.1.0",
+            "zip-sha256": "47bce83bc96234a512a74bb09390d16c6d0f05a39db8ac2626f7882ed8a5a1c0"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-local_pebblecount",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-02-01T12:00:00Z",
+        "type": "moodle-local",
+        "version": "1.1.0"
+      }
+    },
+    "fernhollow/moodle-local_quietharbour": {
+      "1.0.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/local_quietharbour/local_quietharbour-1.0.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "local_quietharbour",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026030100,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 1,
+            "version": "1.0.0",
+            "zip-sha256": "9ce10f7df5787b3820e5ac8efd477d61485add7b5c7e840aaa843cbf070e914b"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-local_quietharbour",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-local",
+        "version": "1.0.0"
+      }
+    },
+    "fernhollow/moodle-mod_lanternquiz": {
+      "v5.3-patch1": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/mod_lanternquiz/mod_lanternquiz-v5.3-r1.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "mod_lanternquiz",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026030100,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "v5.3-r1",
+            "zip-sha256": "2cf406f7f6dd5b0ff6f0ce51d6453fa4d586576c2ae7d2c7e065dbdd44c4e94a"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-mod_lanternquiz",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-mod",
+        "version": "v5.3-patch1"
+      },
+      "v5.3-patch2": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/mod_lanternquiz/mod_lanternquiz-v5.3-r2.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "mod_lanternquiz",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026030200,
+            "published": "2026-03-02T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "v5.3-r2",
+            "zip-sha256": "d3e8cd59bd5a17fa6f31f3360b06ccb20a4ebb8892270ab3a2e3e9cb1f8fb7ac"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-mod_lanternquiz",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-02T12:00:00Z",
+        "type": "moodle-mod",
+        "version": "v5.3-patch2"
+      }
+    },
+    "fernhollow/moodle-qtype_stepstone": {
+      "1.0.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/qtype_stepstone/qtype_stepstone-1.0.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "qtype_stepstone",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026010100,
+            "published": "2026-01-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.0.0",
+            "zip-sha256": "37df3bcff952131b43607174ed087644a06c8b752b3ec80096f55527a6ffdad1"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-qtype_stepstone",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-01-01T12:00:00Z",
+        "type": "moodle-qtype",
+        "version": "1.0.0"
+      },
+      "1.1.0-RC1": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/qtype_stepstone/qtype_stepstone-1.1.0-rc1.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "qtype_stepstone",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "rc",
+            "moodle-version": 2026020100,
+            "published": "2026-02-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.1.0-rc1",
+            "zip-sha256": "db2c0140f6d28be0da256842ac23791135f86155b71b1793b937730a9fe2a2b6"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-qtype_stepstone",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-02-01T12:00:00Z",
+        "type": "moodle-qtype",
+        "version": "1.1.0-RC1"
+      },
+      "1.2.0-beta1": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/qtype_stepstone/qtype_stepstone-1.2.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "qtype_stepstone",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "beta",
+            "moodle-version": 2026030100,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "1.2.0",
+            "zip-sha256": "084f43adcdc1a88390174d08db35304608645ecf8b56f9ddc8aa3cf17ea59ff7"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-qtype_stepstone",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-qtype",
+        "version": "1.2.0-beta1"
+      }
+    },
+    "fernhollow/moodle-report_oldmill": {
+      "1.0.0": {
+        "conflict": {
+          "moodle/moodle": "<3.9 || >=4.0"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/report_oldmill/report_oldmill-1.0.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "report_oldmill",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026030100,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["3.9", "3.11"],
+            "tier": 2,
+            "version": "1.0.0",
+            "zip-sha256": "9e7b691a7ea8c50ecb6f22d632864a9ff6418d2262331b40b028dd18cc272ca9"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-report_oldmill",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-report",
+        "version": "1.0.0"
+      }
+    },
+    "fernhollow/moodle-theme_birchbark": {
+      "1.0.0": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/theme_birchbark/theme_birchbark-1.0.0.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "theme_birchbark",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "stable",
+            "moodle-version": 2026030100,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 3,
+            "version": "1.0.0",
+            "zip-sha256": "5118331eee4c330483b359d2b77907f2f607ca1cacc1d8cbf9c5579963235e68"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-theme_birchbark",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-theme",
+        "version": "1.0.0"
+      }
+    },
+    "fernhollow/moodle-tool_mossgarden": {
+      "0.5.1-alpha1": {
+        "conflict": {
+          "moodle/moodle": "<4.5"
+        },
+        "dist": {
+          "type": "zip",
+          "url": "https://artifacts.example/tool_mossgarden/tool_mossgarden-0.5.1.zip"
+        },
+        "extra": {
+          "camp": {
+            "component": "tool_mossgarden",
+            "dependencies": {},
+            "labels": ["fully-free"],
+            "maturity": "alpha",
+            "moodle-version": 2026030100,
+            "published": "2026-03-01T12:00:00Z",
+            "supported-moodle": ["4.5", "5.0", "5.1", "5.2", "5.3"],
+            "tier": 2,
+            "version": "0.5.1",
+            "zip-sha256": "22e8c8c4a9a9220dd345a215f840b9695769550620e07ca1d85e1935272a6b50"
+          }
+        },
+        "license": ["GPL-3.0"],
+        "name": "fernhollow/moodle-tool_mossgarden",
+        "require": {
+          "moodle/composer-installer": "*",
+          "php": ">=7.4"
+        },
+        "time": "2026-03-01T12:00:00Z",
+        "type": "moodle-tool",
+        "version": "0.5.1-alpha1"
+      }
+    }
+  },
+  "security-advisories": {
+    "metadata": true
+  }
+}

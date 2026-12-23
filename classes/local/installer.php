@@ -41,9 +41,6 @@ class installer {
      * @return string the installed component name
      */
     public static function install(string $packagename): string {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
         require_capability('moodle/site:config', \context_system::instance());
 
         $definition = repository::get_package($packagename);
@@ -59,22 +56,7 @@ class installer {
             throw new \moodle_exception('errornotwritable', 'tool_camp', '', s($targetdir));
         }
 
-        $repo = repository::get_repos()[$definition['_camprepo']] ?? null;
-        $headers = $repo !== null ? repository::request_headers($repo) : null;
-
-        $tempdir = make_request_directory();
-        $zipfile = $tempdir . '/package.zip';
-        if (!download_file_content($definition['dist']['url'], $headers, null, false, 300, 20, false, $zipfile)) {
-            throw new \moodle_exception('errornorepo', 'tool_camp', '', s($definition['dist']['url']));
-        }
-
-        // The trust anchor: the artifact must match the hash the repository
-        // published (and signs). A mirror or MITM cannot alter it undetected.
-        $expected = (string) ($definition['extra']['camp']['zip-sha256'] ?? '');
-        if ($expected === '' || !hash_equals($expected, hash_file('sha256', $zipfile))) {
-            @unlink($zipfile);
-            throw new \moodle_exception('errorhash', 'tool_camp');
-        }
+        $zipfile = self::download_verified($definition);
 
         $codemanager = new \core\update\code_manager();
         $codemanager->unzip_plugin_file($zipfile, $targetdir, $name);
@@ -85,5 +67,30 @@ class installer {
 
         purge_all_caches();
         return $component;
+    }
+
+    /**
+     * Download the archive of a version and check it against its published hash.
+     *
+     * @param array $definition version definition from {@see repository::get_package}
+     * @return string path of the verified file, in a request-scoped temp directory
+     */
+    public static function download_verified(array $definition): string {
+        $repo = repository::get_repos()[$definition['_camprepo']] ?? null;
+        $headers = $repo !== null ? repository::request_headers($repo) : null;
+
+        $zipfile = make_request_directory() . '/package.zip';
+        if (!\core\di::get(http::class)->download($definition['dist']['url'], $zipfile, $headers)) {
+            throw new \moodle_exception('errornorepo', 'tool_camp', '', s($definition['dist']['url']));
+        }
+
+        // The trust anchor: the artifact must match the hash the repository
+        // published (and signs). A mirror or MITM cannot alter it undetected.
+        $expected = (string) ($definition['extra']['camp']['zip-sha256'] ?? '');
+        if ($expected === '' || !hash_equals($expected, hash_file('sha256', $zipfile))) {
+            @unlink($zipfile);
+            throw new \moodle_exception('errorhash', 'tool_camp');
+        }
+        return $zipfile;
     }
 }

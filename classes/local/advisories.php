@@ -42,10 +42,7 @@ class advisories {
      * @return array advisory records keyed by Composer package name
      */
     public static function fetch(array $repo): array {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
-        $json = download_file_content(
+        $json = \core\di::get(http::class)->get(
             $repo['url'] . '/security-advisories.json',
             repository::request_headers($repo)
         );

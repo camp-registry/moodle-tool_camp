@@ -101,7 +101,7 @@ class repository {
      * HTTP headers for requests to a repository (its access token, if any).
      *
      * @param array $repo one entry from {@see get_repos}
-     * @return array|null headers for download_file_content, or null
+     * @return array|null header lines for {@see http}, or null
      */
     public static function request_headers(array $repo): ?array {
         return $repo['token'] !== '' ? ['Authorization: Bearer ' . $repo['token']] : null;
@@ -114,15 +114,12 @@ class repository {
      * @return array package name => (version => definition)
      */
     public static function get_packages(array $repo): array {
-        global $CFG;
-        require_once($CFG->libdir . '/filelib.php');
-
         $cache = \cache::make('tool_camp', 'packages');
         $cachekey = 'packages_' . sha1($repo['url']);
 
         $packages = $cache->get($cachekey);
         if ($packages === false) {
-            $json = download_file_content($repo['url'] . '/packages.json', self::request_headers($repo));
+            $json = \core\di::get(http::class)->get($repo['url'] . '/packages.json', self::request_headers($repo));
             if ($json === false) {
                 throw new \moodle_exception('errornorepo', 'tool_camp', '', $repo['url']);
             }
