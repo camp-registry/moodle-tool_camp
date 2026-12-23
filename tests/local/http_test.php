@@ -66,6 +66,77 @@ final class http_test extends \advanced_testcase {
     }
 
     /**
+     * All three kinds of request name the plugin and its release, and nothing about the site.
+     */
+    public function test_user_agent_does_not_identify_the_site(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $repo = repository::get_repos()[fixture_registry::NAME];
+
+        repository::get_packages($repo);
+        advisories::fetch($repo);
+        installer::download_verified(repository::get_package(fixture_registry::ZIP_PACKAGE));
+
+        // Read as text, so that the expected value does not come from the code under test.
+        $versionfile = file_get_contents(__DIR__ . '/../../version.php');
+        $this->assertSame(1, preg_match('/^\$plugin->release\s*=\s*\'([^\']+)\';/m', $versionfile, $matches));
+        $expected = 'tool_camp/' . $matches[1];
+
+        $requests = $registry->get_requests();
+        $this->assertEqualsCanonicalizing([
+            fixture_registry::URL . '/packages.json',
+            fixture_registry::URL . '/security-advisories.json',
+            fixture_registry::ZIP_URL,
+        ], array_values(array_unique(array_column($requests, 'url'))));
+        foreach ($requests as $request) {
+            $this->assertSame($expected, $request['useragent'], $request['url']);
+            $this->assertContains('User-Agent: ' . $expected, $request['headers'], $request['url']);
+            foreach (array_merge([$request['useragent']], $request['headers']) as $sent) {
+                $this->assertStringNotContainsStringIgnoringCase($CFG->wwwroot, $sent, $request['url']);
+                $this->assertStringNotContainsStringIgnoringCase(
+                    parse_url($CFG->wwwroot, PHP_URL_HOST),
+                    $sent,
+                    $request['url']
+                );
+                $this->assertStringNotContainsStringIgnoringCase('MoodleBot', $sent, $request['url']);
+            }
+        }
+    }
+
+    /**
+     * The release comes from the version file, and is left out when it cannot be read.
+     *
+     * @dataProvider user_agent_provider
+     * @param string|null $contents contents of the version file, null for no file
+     * @param string $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('user_agent_provider')]
+    public function test_user_agent_from_version_file(?string $contents, string $expected): void {
+        $versionfile = make_request_directory() . '/version.php';
+        if ($contents !== null) {
+            file_put_contents($versionfile, $contents);
+        }
+
+        $method = new \ReflectionMethod(http::class, 'user_agent');
+        $this->assertSame($expected, $method->invoke(new http(), $versionfile));
+    }
+
+    /**
+     * Version files and the user agent each one gives.
+     *
+     * @return array
+     */
+    public static function user_agent_provider(): array {
+        return [
+            'release' => ['<?php $plugin->release = \'1.2.3\';', 'tool_camp/1.2.3'],
+            'no release' => ['<?php $plugin->version = 2026010100;', 'tool_camp'],
+            'empty release' => ['<?php $plugin->release = \'\';', 'tool_camp'],
+            'no file' => [null, 'tool_camp'],
+        ];
+    }
+
+    /**
      * Any status but 200 is a failure.
      */
     public function test_get_error_status(): void {

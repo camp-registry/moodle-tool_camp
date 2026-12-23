@@ -101,6 +101,24 @@ class http {
     }
 
     /**
+     * The user agent of every request: the plugin's name and release, and nothing about the site.
+     *
+     * The release is read from the plugin's own version file. The plugin manager
+     * has it too, but reads the version files of all plugins when its cache is empty.
+     *
+     * @param string $versionfile path of the version file
+     * @return string "tool_camp/<release>", or "tool_camp" if there is no release to read
+     */
+    protected static function user_agent(string $versionfile = __DIR__ . '/../../version.php'): string {
+        $plugin = new \stdClass();
+        if (is_readable($versionfile)) {
+            include($versionfile);
+        }
+        $release = (string) ($plugin->release ?? '');
+        return $release === '' ? 'tool_camp' : 'tool_camp/' . $release;
+    }
+
+    /**
      * Make one GET request.
      *
      * @param string $url
@@ -123,6 +141,8 @@ class http {
             'CURLOPT_RETURNTRANSFER' => true,
             'CURLOPT_NOBODY' => false,
             'CURLOPT_TIMEOUT' => self::TIMEOUT,
+            // Without this, \curl sends Moodle's own user agent, which contains the site's address.
+            'CURLOPT_USERAGENT' => self::user_agent(),
         ] + $options);
 
         $errno = $curl->get_errno();
