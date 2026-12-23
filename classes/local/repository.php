@@ -140,8 +140,9 @@ class repository {
      * Is version definition $a newer than $b?
      *
      * The plugin's own $plugin->version (extra.camp.moodle-version) is the
-     * authority, as it is for Moodle's upgrade; the version string breaks
-     * ties with a leading "v" stripped first. PHP's version_compare ranks
+     * authority, as it is for Moodle's upgrade, and it can have decimals
+     * (2026122309.1), so the two are compared as floats; the version string
+     * breaks ties with a leading "v" stripped first. PHP's version_compare ranks
      * any "v"-prefixed string below any bare one, and the feed carries
      * both forms (tags are the author's), so comparing raw strings offered
      * "0.5.0-alpha1" over "v0.6.1".
@@ -151,8 +152,8 @@ class repository {
      * @return bool
      */
     public static function is_newer(array $a, array $b): bool {
-        $ma = (int) ($a['extra']['camp']['moodle-version'] ?? 0);
-        $mb = (int) ($b['extra']['camp']['moodle-version'] ?? 0);
+        $ma = (float) ($a['extra']['camp']['moodle-version'] ?? 0);
+        $mb = (float) ($b['extra']['camp']['moodle-version'] ?? 0);
         if ($ma && $mb && $ma !== $mb) {
             return $ma > $mb;
         }

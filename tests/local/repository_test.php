@@ -179,6 +179,7 @@ final class repository_test extends \advanced_testcase {
             'Defaults' => [[], [
                 'local_pebblecount' => '1.2.0',
                 'mod_lanternquiz' => 'v5.3-patch2',
+                'block_tidetable' => '1.9.0',
                 'tool_mossgarden' => null,
                 'qtype_stepstone' => '1.0.0',
                 'theme_birchbark' => '1.0.0',
@@ -314,6 +315,8 @@ final class repository_test extends \advanced_testcase {
         return [
             'Higher number and string' => [['1.1.0', 2026020100], ['1.0.0', 2026010100]],
             'The number decides over the string' => [['1.0.0', 2026020100], ['2.0.0', 2026010100]],
+            'The number decides after the decimal point too' => [['1.9.0', 2026122309.20], ['1.10.0', 2026122309.10]],
+            'Same decimal number, the string decides' => [['1.10.0', 2026122309.10], ['1.9.0', 2026122309.10]],
             'Same number, the string decides' => [['1.10.0', 2026010100], ['1.9.0', 2026010100]],
             'Same number, prefix on the newer' => [['v0.6.1', 2026010100], ['0.5.0-alpha1', 2026010100]],
             'Same number, prefix on the older' => [['0.6.1', 2026010100], ['v0.5.0', 2026010100]],
