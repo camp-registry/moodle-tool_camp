@@ -38,6 +38,8 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: pgsql, zip, gd, xmlrpc, soap, intl
+          # Moodle's environment check requires 5000 to install the test site.
+          ini-values: max_input_vars=5000
           coverage: none
 
       - name: Install moodle-plugin-ci
@@ -45,6 +47,8 @@ jobs:
           composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
           echo "$(cd ci/bin; pwd)" >> $GITHUB_PATH
           echo "$(cd ci/vendor/bin; pwd)" >> $GITHUB_PATH
+          # Moodle's PHPUnit bootstrap requires this locale.
+          sudo locale-gen en_AU.UTF-8
 
       - name: Install Moodle + plugin
         run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
