@@ -35,6 +35,20 @@ namespace tool_camp\local;
  */
 class installer {
     /**
+     * The question the confirm page asks before a version is installed.
+     *
+     * @param array $definition version definition from {@see repository::get_package}
+     * @return string HTML
+     */
+    public static function confirm_message(array $definition): string {
+        return get_string('confirminstall', 'tool_camp', (object) [
+            'component' => s($definition['extra']['camp']['component']),
+            'version' => s($definition['version']),
+            'shasum' => s($definition['extra']['camp']['zip-sha256']),
+        ]);
+    }
+
+    /**
      * Install the policy-allowed version of a package.
      *
      * @param string $packagename Composer package name from the repository

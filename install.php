@@ -32,17 +32,11 @@ $package = required_param('package', PARAM_RAW_TRIMMED);
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
 
 $definition = \tool_camp\local\repository::get_package($package);
-$camp = $definition['extra']['camp'];
 
 if (!$confirm) {
     echo $OUTPUT->header();
-    $details = (object) [
-        'component' => s($camp['component']),
-        'version' => s($definition['version']),
-        'shasum' => s($definition['dist']['shasum']),
-    ];
     echo $OUTPUT->confirm(
-        get_string('confirminstall', 'tool_camp', $details),
+        \tool_camp\local\installer::confirm_message($definition),
         new moodle_url(
             '/admin/tool/camp/install.php',
             ['package' => $package, 'confirm' => 1, 'sesskey' => sesskey()]

@@ -20,7 +20,7 @@ use tool_camp\tests\fixture_registry;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(installer::class)]
 /**
- * Tests for the download and the hash check. The deployment itself is not tested here.
+ * Tests for the confirm message, the download and the hash check. The deployment itself is not tested here.
  *
  * @package    tool_camp
  * @category   test
@@ -30,6 +30,35 @@ use tool_camp\tests\fixture_registry;
  * @covers \tool_camp\local\installer
  */
 final class installer_test extends \advanced_testcase {
+    /**
+     * The confirm message shows the hash that the archive is checked against, without a PHP warning.
+     */
+    public function test_confirm_message(): void {
+        $this->resetAfterTest();
+        fixture_registry::install();
+        set_debugging(DEBUG_DEVELOPER);
+        $definition = repository::get_package(fixture_registry::ZIP_PACKAGE);
+
+        // PHPUnit 9 turns a PHP warning into an exception and PHPUnit 11 only reports it, so collect them here.
+        $errors = [];
+        set_error_handler(function (int $errno, string $message) use (&$errors): bool {
+            $errors[] = $message;
+            return true;
+        });
+        try {
+            $message = installer::confirm_message($definition);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([], $errors);
+        $this->assertDebuggingNotCalled();
+        $zipfile = installer::download_verified($definition);
+        $this->assertStringContainsString(hash_file('sha256', $zipfile), $message);
+        $this->assertStringContainsString('local_pebblecount', $message);
+        $this->assertStringContainsString('1.2.0', $message);
+    }
+
     /**
      * An archive that matches its published hash is kept, and its path returned.
      */
