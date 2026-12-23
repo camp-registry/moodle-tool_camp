@@ -1,5 +1,6 @@
 # Standard moodle-plugin-ci pipeline (https://moodlehq.github.io/moodle-plugin-ci/)
-# against the registry's supported range (camp DESIGN.md D7): 4.5 LTS and 5.2.
+# against the registry's supported range (camp DESIGN.md D7), 4.5 LTS to 5.3:
+# rows for 4.5, 5.2 and 5.3. PostgreSQL 17 is the minimum for Moodle 5.3.
 name: Moodle plugin CI
 
 on: [push, pull_request]
@@ -9,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_HOST_AUTH_METHOD: trust
@@ -24,6 +25,8 @@ jobs:
             moodle-branch: MOODLE_405_STABLE
           - php: "8.3"
             moodle-branch: MOODLE_502_STABLE
+          - php: "8.3"
+            moodle-branch: MOODLE_503_STABLE
     steps:
       - name: Check out plugin
         uses: actions/checkout@v4
