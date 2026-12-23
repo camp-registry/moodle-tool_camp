@@ -326,6 +326,46 @@ final class repository_test extends \advanced_testcase {
     }
 
     /**
+     * The version shown is the author's, and the Composer version stays the one that is looked up.
+     *
+     * @dataProvider display_version_provider
+     * @param string $component
+     * @param string $composer the Composer version
+     * @param string $release the release as the author wrote it
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('display_version_provider')]
+    public function test_display_version(string $component, string $composer, string $release): void {
+        $this->resetAfterTest();
+        fixture_registry::install();
+        set_config('minstability', 'alpha', 'tool_camp');
+
+        $definition = repository::get_package('fernhollow/moodle-' . $component);
+        $this->assertSame($composer, $definition['version']);
+        $this->assertSame($release, repository::display_version($definition));
+    }
+
+    /**
+     * Packages of the fixture registry, with both forms of the version offered.
+     *
+     * @return array
+     */
+    public static function display_version_provider(): array {
+        return [
+            'Same in both' => ['local_pebblecount', '1.2.0', '1.2.0'],
+            'Release with -rN' => ['mod_lanternquiz', 'v5.3-patch2', 'v5.3-r2'],
+            'Pre-release' => ['tool_mossgarden', '0.5.1-alpha1', '0.5.1'],
+        ];
+    }
+
+    /**
+     * Without the author's version, the Composer version is shown.
+     */
+    public function test_display_version_fallback(): void {
+        $definition = ['version' => 'v5.3-patch2', 'extra' => ['camp' => ['component' => 'mod_lanternquiz']]];
+        $this->assertSame('v5.3-patch2', repository::display_version($definition));
+    }
+
+    /**
      * Which maturities a floor lets through.
      */
     public function test_maturity_allowed(): void {

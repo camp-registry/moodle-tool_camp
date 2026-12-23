@@ -60,6 +60,19 @@ final class installer_test extends \advanced_testcase {
     }
 
     /**
+     * The confirm message shows the release as the author wrote it, not Composer's form of it.
+     */
+    public function test_confirm_message_release(): void {
+        $this->resetAfterTest();
+        fixture_registry::install();
+
+        $message = installer::confirm_message(repository::get_package('fernhollow/moodle-mod_lanternquiz'));
+
+        $this->assertStringContainsString('v5.3-r2', $message);
+        $this->assertStringNotContainsString('v5.3-patch2', $message);
+    }
+
+    /**
      * An archive that matches its published hash is kept, and its path returned.
      */
     public function test_download_verified(): void {

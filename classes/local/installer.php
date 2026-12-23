@@ -43,7 +43,7 @@ class installer {
     public static function confirm_message(array $definition): string {
         return get_string('confirminstall', 'tool_camp', (object) [
             'component' => s($definition['extra']['camp']['component']),
-            'version' => s($definition['version']),
+            'version' => s(repository::display_version($definition)),
             'shasum' => s($definition['extra']['camp']['zip-sha256']),
         ]);
     }

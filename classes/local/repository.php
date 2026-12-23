@@ -163,6 +163,19 @@ class repository {
     }
 
     /**
+     * The version of a definition as its author wrote it, for display.
+     *
+     * The definition's own "version" is Composer's form of it: v5.3-r2 is
+     * v5.3-patch2 there. Lookups and comparisons use that one.
+     *
+     * @param array $definition version definition from packages.json
+     * @return string not escaped
+     */
+    public static function display_version(array $definition): string {
+        return (string) ($definition['extra']['camp']['version'] ?? $definition['version']);
+    }
+
+    /**
      * Whether a release of the given maturity may be offered under a policy floor.
      *
      * @param string $maturity the record's extra.camp.maturity (missing = stable)

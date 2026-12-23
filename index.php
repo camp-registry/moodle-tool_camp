@@ -93,7 +93,8 @@ if (empty($installable)) {
                 ['class' => 'text-warning']
             );
         }
-        $version = s($definition['version']);
+        $release = s(\tool_camp\local\repository::display_version($definition));
+        $version = $release;
         $maturity = strtolower((string) ($camp['maturity'] ?? 'stable'));
         if ($maturity !== 'stable') {
             // A pre-release is only here because the site opted in; say so
@@ -114,7 +115,7 @@ if (empty($installable)) {
             s(reset($supported) . ' – ' . end($supported)),
             html_writer::link(
                 $installurl,
-                get_string('installplugin', 'tool_camp', s($definition['version'])),
+                get_string('installplugin', 'tool_camp', $release),
                 ['class' => 'btn btn-primary btn-sm']
             ),
         ];
