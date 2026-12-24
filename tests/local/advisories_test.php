@@ -102,6 +102,305 @@ final class advisories_test extends \advanced_testcase {
     }
 
     /**
+     * What match() says about an advisory and an installed plugin.
+     *
+     * @dataProvider match_provider
+     * @param string $expected
+     * @param string $release
+     * @param string $version
+     * @param string $composerrange affectedVersions of the record
+     * @param array|null $camp the record's camp object, null for none
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('match_provider')]
+    public function test_match(string $expected, string $release, string $version, string $composerrange, ?array $camp): void {
+        $record = ['advisoryId' => 'EXAMPLE-1', 'affectedVersions' => $composerrange];
+        if ($camp !== null) {
+            $record['camp'] = $camp;
+        }
+        $advisory = advisories::normalise('fernhollow/moodle-mod_lanternquiz', $record);
+        $this->assertSame($expected, advisories::match($advisory, ['release' => $release, 'version' => $version]));
+    }
+
+    /**
+     * Installed plugins and advisories.
+     *
+     * @return array
+     */
+    public static function match_provider(): array {
+        $rn = ['affected-versions' => '=v5.2-r1', 'affected-moodle-versions' => [2026033101]];
+        $numbers = ['affected-versions' => '<1.0.0', 'affected-moodle-versions' => [2026010100, 2026122309.10]];
+        $r10 = ['affected-versions' => '<v5.3-r10', 'affected-moodle-versions' => []];
+        return [
+            'Number listed, no release' => [advisories::AFFECTED, '', '2026010100', '<1.0.0', $numbers],
+            'Number listed, release outside the range' => [advisories::AFFECTED, '2.0.0', '2026010100', '<1.0.0', $numbers],
+            'Number listed, release not a version' => [advisories::AFFECTED, 'Release', '2026010100', '<1.0.0', $numbers],
+            'Number with a decimal' => [advisories::AFFECTED, '', '2026122309.1', '<1.0.0', $numbers],
+            'Number with a decimal and a zero' => [advisories::AFFECTED, '', '2026122309.10', '<1.0.0', $numbers],
+            'Another decimal' => [advisories::UNCHECKED, '', '2026122309.2', '<1.0.0', $numbers],
+            'Number not listed, no release' => [advisories::UNCHECKED, '', '2026010101', '<1.0.0', $numbers],
+            'No number and no release' => [advisories::UNCHECKED, '', '', '<1.0.0', $numbers],
+            'Number not listed, release in the range' => [advisories::AFFECTED, '0.9.0', '2026010101', '<1.0.0', $numbers],
+            'Number not listed, release outside' => [advisories::NOT_AFFECTED, '1.0.0', '2026010101', '<1.0.0', $numbers],
+            'Release not a version' => [advisories::UNCHECKED, 'Release', '2026010101', '<1.0.0', $numbers],
+            'Release with two letters' => [advisories::UNCHECKED, 'vv0.9.0', '2026010101', '<1.0.0', $numbers],
+            'Release with a capital V' => [advisories::AFFECTED, 'V0.9.0', '2026010101', '<1.0.0', $numbers],
+            'Range as written' => [advisories::AFFECTED, 'v5.2-r1', '1', '=v5.2-patch1', $rn],
+            'Range as written, next release' => [advisories::NOT_AFFECTED, 'v5.2-r2', '1', '=v5.2-patch1', $rn],
+            'No camp object, Composer range' => [advisories::NOT_AFFECTED, 'v5.2-r1', '2026033101', '=v5.2-patch1', null],
+            'No camp object, in the range' => [advisories::AFFECTED, '0.9.0', '1', '<1.0.0', null],
+            'No range' => [advisories::UNCHECKED, '1.0.0', '2026010100', '', null],
+            'No range and an empty camp object' => [advisories::UNCHECKED, '1.0.0', '2026010100', '', []],
+            'r9 before r10' => [advisories::AFFECTED, 'v5.3-r9', '1', '<v5.3-patch10', $r10],
+            'r10 before r10' => [advisories::NOT_AFFECTED, 'v5.3-r10', '1', '<v5.3-patch10', $r10],
+        ];
+    }
+
+    /**
+     * A plugin that is not installed is not affected.
+     */
+    public function test_match_not_installed(): void {
+        $advisory = advisories::normalise('fernhollow/moodle-mod_lanternquiz', ['advisoryId' => 'EXAMPLE-1']);
+        $this->assertSame(advisories::NOT_AFFECTED, advisories::match($advisory, null));
+    }
+
+    /**
+     * The three comparisons of issue 45: a run of digits in a suffix is a number.
+     */
+    public function test_version_matches_suffix_number(): void {
+        $this->assertTrue(advisories::version_matches('v5.3-r10', '>v5.3-r9'));
+        $this->assertFalse(advisories::version_matches('v5.3-r10', '<v5.3-r9'));
+        $this->assertTrue(advisories::version_matches('v5.3-r9', '<v5.3-r10'));
+        // Leading zeros do not count, and a number can be longer than an integer.
+        $this->assertTrue(advisories::version_matches('1.0-r09', '=1.0-r9'));
+        $this->assertTrue(advisories::version_matches('1.0-r99999999999999999999', '<1.0-r100000000000000000000'));
+    }
+
+    /**
+     * A record as camp-registry.org publishes it.
+     *
+     * @return array the record of CAMP-2026-0004
+     */
+    protected function live_record(): array {
+        return json_decode('{
+            "advisoryId": "CAMP-2026-0004",
+            "affectedVersions": "=v5.2-patch1",
+            "camp": {
+                "affected-moodle-versions": [2026033101],
+                "affected-versions": "=v5.2-r1",
+                "fixed-in": "v5.2-r2",
+                "fixed-moodle-version": 2026072500,
+                "kind": "withdrawal",
+                "revoked": true
+            },
+            "cve": null,
+            "link": "https://camp-registry.org/advisories/CAMP-2026-0004.html",
+            "packageName": "lucaboesch/moodle-quizaccess_campla",
+            "reportedAt": "2026-07-27T00:00:00Z",
+            "severity": "low",
+            "sources": [{"name": "camp", "remoteId": "CAMP-2026-0004"}],
+            "title": "Defective publication record, withdrawn (not a security issue)"
+        }', true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * A published record is normalised completely, with and without its camp object.
+     */
+    public function test_normalise(): void {
+        $record = $this->live_record();
+        $expected = [
+            'id' => 'CAMP-2026-0004',
+            'component' => 'quizaccess_campla',
+            'package' => 'lucaboesch/moodle-quizaccess_campla',
+            'title' => 'Defective publication record, withdrawn (not a security issue)',
+            'severity' => 'low',
+            'kind' => 'withdrawal',
+            'link' => 'https://camp-registry.org/advisories/CAMP-2026-0004.html',
+            'reported' => gmmktime(0, 0, 0, 7, 27, 2026),
+            'range' => '=v5.2-r1',
+            'versions' => ['2026033101'],
+            'fixedin' => 'v5.2-r2',
+            'revoked' => true,
+        ];
+        $this->assertSame($expected, advisories::normalise('lucaboesch/moodle-quizaccess_campla', $record));
+
+        unset($record['camp']);
+        $expected = array_merge($expected, [
+            'kind' => 'security',
+            'range' => '=v5.2-patch1',
+            'versions' => [],
+            'fixedin' => '',
+            'revoked' => false,
+        ]);
+        $this->assertSame($expected, advisories::normalise('lucaboesch/moodle-quizaccess_campla', $record));
+    }
+
+    /**
+     * An advisory for a plugin the registry does not list is under the vendor "camp".
+     */
+    public function test_normalise_unlisted_plugin(): void {
+        $package = 'camp/moodle-block_saltmarsh';
+        $advisory = advisories::normalise($package, fixture_registry::advisories()[$package][0]);
+        $this->assertSame('block_saltmarsh', $advisory['component']);
+        $this->assertSame($package, $advisory['package']);
+        $this->assertSame('critical', $advisory['severity']);
+        $this->assertSame('<=3.7', $advisory['range']);
+        $this->assertSame([], $advisory['versions']);
+        $this->assertSame('', $advisory['fixedin']);
+    }
+
+    /**
+     * The title stands in for a missing id, and a record with neither is not used.
+     */
+    public function test_normalise_id(): void {
+        $package = 'fernhollow/moodle-mod_lanternquiz';
+        $title = str_repeat('t', 150);
+        $this->assertSame(str_repeat('t', 100), advisories::normalise($package, ['title' => $title])['id']);
+        $this->assertSame('A title', advisories::normalise($package, ['advisoryId' => '', 'title' => 'A title'])['id']);
+        $this->assertSame('', advisories::normalise($package, ['advisoryId' => 'EXAMPLE-1'])['title']);
+        $this->assertNull(advisories::normalise($package, []));
+        $this->assertNull(advisories::normalise($package, ['advisoryId' => ' ', 'title' => '', 'severity' => 'high']));
+    }
+
+    /**
+     * A record under a package name that gives no valid component is not used.
+     *
+     * @dataProvider normalise_invalid_package_provider
+     * @param string $package
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('normalise_invalid_package_provider')]
+    public function test_normalise_invalid_package(string $package): void {
+        $this->assertNull(advisories::normalise($package, $this->live_record()));
+    }
+
+    /**
+     * Package names without a valid component.
+     *
+     * @return array
+     */
+    public static function normalise_invalid_package_provider(): array {
+        return [
+            'Empty' => [''],
+            'No vendor' => ['moodle-local_pebblecount'],
+            'No prefix' => ['fernhollow/local_pebblecount'],
+            'No component' => ['fernhollow/moodle-'],
+            'Capitals' => ['fernhollow/moodle-Local_pebblecount'],
+            'Path' => ['fernhollow/moodle-../../config'],
+            'Markup' => ['fernhollow/moodle-<b>local_pebblecount</b>'],
+            'Line break at the end' => ["fernhollow/moodle-local_pebblecount\n"],
+            'Too long' => ['fernhollow/moodle-local_' . str_repeat('a', 100)],
+        ];
+    }
+
+    /**
+     * Values outside what the feed defines become the default.
+     *
+     * @dataProvider normalise_value_provider
+     * @param array $change keys to change in the live record, those of its camp object under "camp"
+     * @param string $key key of the normalised record
+     * @param mixed $expected
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('normalise_value_provider')]
+    public function test_normalise_value(array $change, string $key, mixed $expected): void {
+        $record = array_replace_recursive($this->live_record(), $change);
+        $this->assertSame($expected, advisories::normalise('lucaboesch/moodle-quizaccess_campla', $record)[$key]);
+    }
+
+    /**
+     * Changes to a record and what they give.
+     *
+     * @return array
+     */
+    public static function normalise_value_provider(): array {
+        return [
+            'Unknown severity' => [['severity' => 'catastrophic'], 'severity', 'unknown'],
+            'Severity null' => [['severity' => null], 'severity', 'unknown'],
+            'Known severity' => [['severity' => 'critical'], 'severity', 'critical'],
+            'Unknown kind' => [['camp' => ['kind' => 'other']], 'kind', 'security'],
+            'Date unreadable' => [['reportedAt' => 'not a date'], 'reported', 0],
+            'Date in words' => [['reportedAt' => 'tomorrow'], 'reported', 0],
+            'Date that does not exist' => [['reportedAt' => '2026-99-99T00:00:00Z'], 'reported', 0],
+            'Date before 1970' => [['reportedAt' => '1960-01-01T00:00:00Z'], 'reported', 0],
+            'Date null' => [['reportedAt' => null], 'reported', 0],
+            'Revoked as text' => [['camp' => ['revoked' => 'false']], 'revoked', false],
+            'Range null' => [['camp' => ['affected-versions' => null]], 'range', '=v5.2-patch1'],
+            'Numbers' => [
+                ['camp' => ['affected-moodle-versions' => [
+                    2026033101, '2026033102', 2026122309.1, 'x', '', null, true, [2026033103], '2026<b>', str_repeat('1', 21),
+                ]]],
+                'versions',
+                ['2026033101', '2026033102', '2026122309.1'],
+            ],
+            'Numbers not a list' => [['camp' => ['affected-moodle-versions' => 2026033101]], 'versions', []],
+            'Long title' => [['title' => str_repeat('é', 600)], 'title', str_repeat('é', 500)],
+            'Long id' => [['advisoryId' => str_repeat('x', 200)], 'id', str_repeat('x', 100)],
+            'Long link' => [['link' => str_repeat('x', 2000)], 'link', str_repeat('x', 1000)],
+            'Long range' => [['camp' => ['affected-versions' => str_repeat('1', 600)]], 'range', str_repeat('1', 500)],
+            'Long fixed version' => [['camp' => ['fixed-in' => str_repeat('1', 200)]], 'fixedin', str_repeat('1', 100)],
+        ];
+    }
+
+    /**
+     * A long package name is shortened when its component is valid.
+     */
+    public function test_normalise_long_package(): void {
+        $advisory = advisories::normalise(str_repeat('v', 300) . '/moodle-local_pebblecount', $this->live_record());
+        $this->assertSame('local_pebblecount', $advisory['component']);
+        $this->assertSame(str_repeat('v', 255), $advisory['package']);
+    }
+
+    /**
+     * No type of value in any key of a record raises an error, and the result keeps its shape.
+     */
+    public function test_normalise_hostile_types(): void {
+        $package = 'lucaboesch/moodle-quizaccess_campla';
+        $types = array_map('gettype', advisories::normalise($package, $this->live_record()));
+        $installed = ['release' => 'v5.2-r1', 'version' => '2026033101'];
+        foreach ([null, true, false, 7, 1.5, '', 'text', [], [[]], ['a' => ['b' => null]]] as $value) {
+            foreach (array_keys($this->live_record()) as $key) {
+                $advisory = advisories::normalise($package, array_merge($this->live_record(), [$key => $value]));
+                $this->assertSame($types, array_map('gettype', $advisory));
+                advisories::match($advisory, $installed);
+            }
+            foreach (array_keys($this->live_record()['camp']) as $key) {
+                $record = $this->live_record();
+                $record['camp'][$key] = $value;
+                $advisory = advisories::normalise($package, $record);
+                $this->assertSame($types, array_map('gettype', $advisory));
+                advisories::match($advisory, $installed);
+            }
+            $everything = array_fill_keys(array_keys($this->live_record()), $value);
+            $everything['title'] = 'A title';
+            $this->assertSame($types, array_map('gettype', advisories::normalise($package, $everything)));
+        }
+        // A range such as "text" cannot be read, which version_matches() reports to developers.
+        $this->resetDebugging();
+    }
+
+    /**
+     * Every installed plugin is listed with its release and version, also one without a release.
+     */
+    public function test_installed_plugins(): void {
+        $this->resetAfterTest();
+        $plugininfo = \core_plugin_manager::instance()->get_plugin_info('tool_camp');
+        $this->assertSame(
+            ['release' => $plugininfo->release, 'version' => (string) $plugininfo->versiondisk],
+            advisories::installed_plugins()['tool_camp']
+        );
+        $this->assertNotSame('', advisories::installed_plugins()['tool_camp']['version']);
+
+        $plugininfo->release = " 1.1.0\t(Build: 2025070116)";
+        $plugininfo->versiondisk = 2026122309.10;
+        $this->assertSame(
+            ['release' => '1.1.0', 'version' => '2026122309.1'],
+            advisories::installed_plugins()['tool_camp']
+        );
+
+        $plugininfo->release = null;
+        $plugininfo->versiondisk = null;
+        $this->assertSame(['release' => '', 'version' => ''], advisories::installed_plugins()['tool_camp']);
+    }
+
+    /**
      * Only the first word of a release string is kept, and a plugin without one is left out.
      */
     public function test_installed_releases(): void {
@@ -134,6 +433,54 @@ final class advisories_test extends \advanced_testcase {
             $this->assertSame(advisories::installed_releases()['tool_camp'], $match['release']);
             $this->assertSame(fixture_registry::NAME, $match['repo']);
         }
+    }
+
+    /**
+     * A plugin with an "-rN" release, and one without a release, are found through the camp object.
+     */
+    public function test_affecting_installed_camp_object(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $record = fixture_registry::advisories()['fernhollow/moodle-mod_lanternquiz'][0];
+        $registry->set_json(
+            fixture_registry::URL . '/security-advisories.json',
+            ['advisories' => ['fernhollow/moodle-tool_camp' => [$record]]]
+        );
+        $plugininfo = \core_plugin_manager::instance()->get_plugin_info('tool_camp');
+        $expected = [
+            'component' => 'tool_camp',
+            'release' => 'v5.3-r1',
+            'repo' => fixture_registry::NAME,
+            'advisory' => $record,
+        ];
+
+        $plugininfo->release = 'v5.3-r1';
+        $this->assertSame([$expected], advisories::affecting_installed());
+
+        $plugininfo->release = 'v5.3-r2';
+        $this->assertSame([], advisories::affecting_installed());
+
+        $plugininfo->release = null;
+        $this->assertSame([], advisories::affecting_installed());
+
+        $plugininfo->versiondisk = $record['camp']['affected-moodle-versions'][0];
+        $this->assertSame([array_merge($expected, ['release' => ''])], advisories::affecting_installed());
+    }
+
+    /**
+     * Entries of a feed that are not records are passed over.
+     */
+    public function test_affecting_installed_malformed_records(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $record = fixture_registry::advisories()['fernhollow/moodle-tool_camp'][0];
+        $registry->set_json(fixture_registry::URL . '/security-advisories.json', ['advisories' => [
+            7 => [$record],
+            'fernhollow/moodle-tool_camp' => ['text', null, 7, [], $record],
+            'other/moodle-tool_camp' => 'text',
+        ]]);
+
+        $this->assertSame([$record], array_column(advisories::affecting_installed(), 'advisory'));
     }
 
     /**

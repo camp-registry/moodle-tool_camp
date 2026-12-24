@@ -55,7 +55,14 @@ use tool_camp\local\http;
  *
  * The advisories EXAMPLE-2026-0001 to 0003 affect every release of tool_camp,
  * the one plugin that is installed wherever these tests run. 0004 affects no
- * release of it. 0005 is for local_pebblecount, which is not installed.
+ * release of it. The others are for plugins that are not installed: 0005 for
+ * local_pebblecount, 0006 for the withdrawn release v5.3-r1 of
+ * mod_lanternquiz, and 0007 for block_saltmarsh, which has no package and
+ * whose advisory is listed under camp/moodle-block_saltmarsh.
+ *
+ * Every advisory has the "camp" object that camp-tools v0.2.101 and later
+ * publish. The lists of $plugin->version numbers for tool_camp are empty, so
+ * 0001 to 0004 are decided by their range.
  *
  * @package    tool_camp
  * @category   test

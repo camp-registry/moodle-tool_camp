@@ -1,9 +1,43 @@
 {
   "advisories": {
+    "camp/moodle-block_saltmarsh": [
+      {
+        "advisoryId": "EXAMPLE-2026-0007",
+        "affectedVersions": "<=3.7",
+        "camp": {
+          "affected-moodle-versions": [],
+          "affected-versions": "<=3.7",
+          "kind": "security",
+          "revoked": false
+        },
+        "cve": null,
+        "link": "https://registry.example/advisories/EXAMPLE-2026-0007.html",
+        "packageName": "camp/moodle-block_saltmarsh",
+        "reportedAt": "2026-03-07T12:00:00Z",
+        "severity": "critical",
+        "sources": [
+          {
+            "name": "example",
+            "remoteId": "EXAMPLE-2026-0007"
+          }
+        ],
+        "title": "Affects a plugin the registry does not list, no fixed version"
+      }
+    ],
     "fernhollow/moodle-local_pebblecount": [
       {
         "advisoryId": "EXAMPLE-2026-0005",
         "affectedVersions": "<1.1.0",
+        "camp": {
+          "affected-moodle-versions": [
+            2026010100
+          ],
+          "affected-versions": "<1.1.0",
+          "fixed-in": "1.1.0",
+          "fixed-moodle-version": 2026020100,
+          "kind": "security",
+          "revoked": false
+        },
         "cve": null,
         "link": "https://registry.example/advisories/EXAMPLE-2026-0005.html",
         "packageName": "fernhollow/moodle-local_pebblecount",
@@ -18,10 +52,45 @@
         "title": "Affects a plugin that is not installed"
       }
     ],
+    "fernhollow/moodle-mod_lanternquiz": [
+      {
+        "advisoryId": "EXAMPLE-2026-0006",
+        "affectedVersions": "=v5.3-patch1",
+        "camp": {
+          "affected-moodle-versions": [
+            2026030100
+          ],
+          "affected-versions": "=v5.3-r1",
+          "fixed-in": "v5.3-r2",
+          "fixed-moodle-version": 2026030200,
+          "kind": "withdrawal",
+          "revoked": true
+        },
+        "cve": null,
+        "link": "https://registry.example/advisories/EXAMPLE-2026-0006.html",
+        "packageName": "fernhollow/moodle-mod_lanternquiz",
+        "reportedAt": "2026-03-06T12:00:00Z",
+        "severity": "low",
+        "sources": [
+          {
+            "name": "example",
+            "remoteId": "EXAMPLE-2026-0006"
+          }
+        ],
+        "title": "Withdrawn release of a plugin that is not installed"
+      }
+    ],
     "fernhollow/moodle-tool_camp": [
       {
         "advisoryId": "EXAMPLE-2026-0001",
         "affectedVersions": "<99.0.0",
+        "camp": {
+          "affected-moodle-versions": [],
+          "affected-versions": "<99.0.0",
+          "fixed-in": "99.0.0",
+          "kind": "security",
+          "revoked": false
+        },
         "cve": null,
         "link": "https://registry.example/advisories/EXAMPLE-2026-0001.html",
         "packageName": "fernhollow/moodle-tool_camp",
@@ -38,6 +107,13 @@
       {
         "advisoryId": "EXAMPLE-2026-0002",
         "affectedVersions": ">=0.1.0,<99.0.0",
+        "camp": {
+          "affected-moodle-versions": [],
+          "affected-versions": ">=0.1.0,<99.0.0",
+          "fixed-in": "99.0.0",
+          "kind": "security",
+          "revoked": false
+        },
         "cve": null,
         "link": "https://registry.example/advisories/EXAMPLE-2026-0002.html",
         "packageName": "fernhollow/moodle-tool_camp",
@@ -54,6 +130,12 @@
       {
         "advisoryId": "EXAMPLE-2026-0003",
         "affectedVersions": ">=0.1.0",
+        "camp": {
+          "affected-moodle-versions": [],
+          "affected-versions": ">=0.1.0",
+          "kind": "security",
+          "revoked": false
+        },
         "cve": null,
         "link": "https://registry.example/advisories/EXAMPLE-2026-0003.html",
         "packageName": "fernhollow/moodle-tool_camp",
@@ -70,6 +152,12 @@
       {
         "advisoryId": "EXAMPLE-2026-0004",
         "affectedVersions": ">=99.0.0",
+        "camp": {
+          "affected-moodle-versions": [],
+          "affected-versions": ">=99.0.0",
+          "kind": "security",
+          "revoked": false
+        },
         "cve": null,
         "link": "https://registry.example/advisories/EXAMPLE-2026-0004.html",
         "packageName": "fernhollow/moodle-tool_camp",
