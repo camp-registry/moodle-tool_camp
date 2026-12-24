@@ -43,7 +43,7 @@ class advisory_check {
      * Fetch the feeds, store them, compare them with what is installed, and send the notices that are due.
      *
      * @return array with these keys:
-     *  - norepos (bool): no repository is configured, nothing was done
+     *  - norepos (bool): no repository is in use, so nothing was fetched or compared
      *  - complete (bool)
      *  - repos (array): list of ['name', 'url', 'ok' => bool, 'reason', 'detail', 'advisories' => int];
      *    for the reason and its detail see {@see feed_exception}. The url is without a user name and password
@@ -74,7 +74,8 @@ class advisory_check {
         $time = \core\di::get(\core\clock::class)->time();
         $configured = repository::get_repos();
         if (!$configured) {
-            advisory_store::save_check_state(['time' => $time, 'complete' => false, 'norepos' => true, 'repos' => []]);
+            $state = ['time' => $time, 'complete' => false, 'norepos' => true, 'repos' => []];
+            advisory_store::save_check_state($state);
             return [
                 'norepos' => true,
                 'complete' => false,
@@ -82,7 +83,7 @@ class advisory_check {
                 'open' => advisory_store::open(),
                 'pending' => [],
                 'notified' => 0,
-                'stale' => false,
+                'stale' => self::notify_stale($state),
             ];
         }
 
@@ -105,10 +106,6 @@ class advisory_check {
 
         $state = ['time' => $time, 'complete' => $complete, 'norepos' => false, 'repos' => $repos];
         advisory_store::save_check_state($state);
-        $stale = !$complete && advisory_store::is_stale_notice_due() && advisory_notice::send_stale($state);
-        if ($stale) {
-            advisory_store::mark_stale_notified();
-        }
 
         return [
             'norepos' => false,
@@ -117,8 +114,22 @@ class advisory_check {
             'open' => advisory_store::open(),
             'pending' => $pending,
             'notified' => count($accepted),
-            'stale' => $stale,
+            'stale' => !$complete && self::notify_stale($state),
         ];
+    }
+
+    /**
+     * Tell administrators that the site is not being checked, if that is due.
+     *
+     * @param array $state the state of this run, which was not complete
+     * @return bool true if they were told in this run
+     */
+    protected static function notify_stale(array $state): bool {
+        if (!advisory_store::is_stale_notice_due() || !advisory_notice::send_stale($state)) {
+            return false;
+        }
+        advisory_store::mark_stale_notified();
+        return true;
     }
 
     /**

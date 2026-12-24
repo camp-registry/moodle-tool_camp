@@ -45,7 +45,7 @@ final class advisory_check_test extends \advanced_testcase {
         $clock = $this->mock_clock_with_frozen(1800000000);
         set_config('stalenotified', 1, 'tool_camp');
 
-        [$result, $emails] = $this->run_check();
+        [$result, $notices] = $this->run_check();
 
         $this->assertFalse($result['norepos']);
         $this->assertTrue($result['complete']);
@@ -62,7 +62,7 @@ final class advisory_check_test extends \advanced_testcase {
         $this->assertSame([$clock->time()], array_values(array_unique(array_column($result['open'], 'notified'))));
         $this->assertSame(3, $result['notified']);
         $this->assertFalse($result['stale']);
-        $this->assertCount(1, $emails);
+        $this->assertCount(1, $notices);
 
         $this->assertSame($clock->time(), advisory_store::last_complete());
         $this->assertFalse(get_config('tool_camp', 'stalenotified'));
@@ -87,7 +87,7 @@ final class advisory_check_test extends \advanced_testcase {
         $registry = fixture_registry::install();
         $this->fail_feed($registry, $body, $status);
 
-        [$result, $emails] = $this->run_check();
+        [$result, $notices] = $this->run_check();
 
         $this->assertDebuggingCalledCount($status === 200 ? 0 : 1);
         $this->assertFalse($result['complete']);
@@ -103,7 +103,7 @@ final class advisory_check_test extends \advanced_testcase {
         $this->assertFalse(advisory_store::check_state()['complete']);
         $this->assertFalse(get_config('tool_camp', 'lastcompletecheck'));
         $this->assertSame([], $result['open']);
-        $this->assertCount(0, $emails);
+        $this->assertCount(0, $notices);
     }
 
     /**
@@ -129,7 +129,7 @@ final class advisory_check_test extends \advanced_testcase {
         $registry->add_repository('second', 'https://second.example');
         $this->fail_feed($registry, '', 503);
 
-        [$result, $emails] = $this->run_check();
+        [$result, $notices] = $this->run_check();
 
         $this->assertDebuggingCalledCount(1);
         $this->assertFalse($result['complete']);
@@ -137,7 +137,7 @@ final class advisory_check_test extends \advanced_testcase {
         $this->assertSame(self::AFFECTING, $this->ids($result['pending']));
         $this->assertSame(['second', 'second', 'second'], array_column($result['open'], 'repo'));
         $this->assertSame(3, $result['notified']);
-        $this->assertCount(1, $emails);
+        $this->assertCount(1, $notices);
         $this->assertSame(0, advisory_store::last_complete());
     }
 
@@ -169,16 +169,15 @@ final class advisory_check_test extends \advanced_testcase {
     }
 
     /**
-     * Without a repository nothing is fetched or sent, however long ago the last check was.
+     * Without a repository nothing is fetched or compared, and the run is stored as not complete.
      */
     public function test_no_repository(): void {
         $this->resetAfterTest();
         $registry = fixture_registry::install();
         set_config('repos', '', 'tool_camp');
-        set_config('checkssince', 1, 'tool_camp');
         $clock = $this->mock_clock_with_frozen();
 
-        [$result, $emails] = $this->run_check();
+        [$result, $notices] = $this->run_check();
 
         $this->assertSame([
             'norepos' => true,
@@ -190,12 +189,36 @@ final class advisory_check_test extends \advanced_testcase {
             'stale' => false,
         ], $result);
         $this->assertSame([], $registry->get_requests());
-        $this->assertCount(0, $emails);
+        $this->assertCount(0, $notices);
         $this->assertSame(
             ['time' => $clock->time(), 'complete' => false, 'norepos' => true, 'repos' => []],
             advisory_store::check_state()
         );
         $this->assertSame(0, advisory_store::last_complete());
+    }
+
+    /**
+     * Without a repository there is one notice too, after the days in the setting.
+     */
+    public function test_no_repository_stale(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        set_config('repos', '', 'tool_camp');
+        $clock = $this->mock_clock_with_frozen(1800000000);
+        set_config('checkssince', $clock->time(), 'tool_camp');
+
+        $clock->bump(3 * DAYSECS);
+        $this->assertSame([false, 0], $this->stale_and_notices());
+        $clock->bump(1);
+        $this->assertSame([true, 1], $this->stale_and_notices());
+        $this->assertEquals($clock->time(), get_config('tool_camp', 'stalenotified'));
+        $clock->bump(WEEKSECS);
+        $this->assertSame([false, 0], $this->stale_and_notices());
+
+        // A repository that cannot be read is the same gap.
+        $registry->add_repository('second', 'https://second.example');
+        $registry->set_response('https://second.example/security-advisories.json', 'x');
+        $this->assertSame([false, 0], $this->stale_and_notices());
     }
 
     /**
@@ -224,10 +247,8 @@ final class advisory_check_test extends \advanced_testcase {
         $this->assertSame([], $registry->get_requests());
         $this->assertSame(0, advisory_store::check_state()['time']);
 
-        $sink = $this->redirectEmails();
         $this->assertTrue($check::run()['complete']);
         $this->assertTrue($check::run()['complete']);
-        $sink->close();
     }
 
     /**
@@ -310,73 +331,67 @@ final class advisory_check_test extends \advanced_testcase {
         // No check has completed yet, so the days count from checkssince.
         $registry->set_response(self::FEED, 'x');
         $clock->bump(3 * DAYSECS);
-        $this->assertSame([false, 0], $this->stale_and_emails());
+        $this->assertSame([false, 0], $this->stale_and_notices());
         $clock->bump(1);
-        $this->assertSame([true, 1], $this->stale_and_emails());
+        $this->assertSame([true, 1], $this->stale_and_notices());
         $clock->bump(WEEKSECS);
-        $this->assertSame([false, 0], $this->stale_and_emails());
+        $this->assertSame([false, 0], $this->stale_and_notices());
 
         // A complete check ends the gap.
         $registry->set_response(self::FEED, $good);
-        $this->assertSame([false, 0], $this->stale_and_emails());
+        $this->assertSame([false, 0], $this->stale_and_notices());
         $this->assertFalse(get_config('tool_camp', 'stalenotified'));
 
         // The next gap counts from that check, by the days in the setting.
         set_config('staledays', 7, 'tool_camp');
         $registry->set_response(self::FEED, 'x');
         $clock->bump(WEEKSECS);
-        $this->assertSame([false, 0], $this->stale_and_emails());
+        $this->assertSame([false, 0], $this->stale_and_notices());
         $clock->bump(1);
-        $this->assertSame([true, 1], $this->stale_and_emails());
-        $this->assertSame([false, 0], $this->stale_and_emails());
+        $this->assertSame([true, 1], $this->stale_and_notices());
+        $this->assertSame([false, 0], $this->stale_and_notices());
     }
 
     /**
      * A notice that the site is not being checked is tried again when it reached nobody.
      */
     public function test_stale_notice_is_retried(): void {
-        global $DB;
         $this->resetAfterTest();
         $registry = fixture_registry::install();
         $registry->set_response(self::FEED, 'x');
         set_config('checkssince', time() - WEEKSECS, 'tool_camp');
-        $admin = get_admin();
 
-        $DB->set_field('user', 'email', 'not an address', ['id' => $admin->id]);
-        $this->assertSame([false, 0], $this->stale_and_emails());
-        $this->assertDebuggingCalled();
+        set_config('tool_camp_checkstale_disable', 1, 'message');
+        $this->assertSame([false, 0], $this->stale_and_notices());
 
-        $DB->set_field('user', 'email', $admin->email, ['id' => $admin->id]);
-        $this->assertSame([true, 1], $this->stale_and_emails());
+        unset_config('tool_camp_checkstale_disable', 'message');
+        $this->assertSame([true, 1], $this->stale_and_notices());
     }
 
     /**
      * An advisory is notified once, and a notice that reached nobody is tried again.
      */
     public function test_notified_once(): void {
-        global $DB;
         $this->resetAfterTest();
         fixture_registry::install();
-        $admin = get_admin();
 
-        $DB->set_field('user', 'email', 'not an address', ['id' => $admin->id]);
-        [$result, $emails] = $this->run_check();
-        $this->assertDebuggingCalled();
+        set_config('tool_camp_advisory_disable', 1, 'message');
+        [$result, $notices] = $this->run_check();
         $this->assertCount(3, $result['pending']);
         $this->assertSame(0, $result['notified']);
-        $this->assertCount(0, $emails);
+        $this->assertCount(0, $notices);
 
-        $DB->set_field('user', 'email', $admin->email, ['id' => $admin->id]);
-        [$result, $emails] = $this->run_check();
+        unset_config('tool_camp_advisory_disable', 'message');
+        [$result, $notices] = $this->run_check();
         $this->assertCount(3, $result['pending']);
         $this->assertSame(3, $result['notified']);
-        $this->assertCount(1, $emails);
+        $this->assertCount(1, $notices);
 
-        [$result, $emails] = $this->run_check();
+        [$result, $notices] = $this->run_check();
         $this->assertCount(3, $result['open']);
         $this->assertSame([], $result['pending']);
         $this->assertSame(0, $result['notified']);
-        $this->assertCount(0, $emails);
+        $this->assertCount(0, $notices);
     }
 
     /**
@@ -388,10 +403,10 @@ final class advisory_check_test extends \advanced_testcase {
         $this->run_check();
 
         set_config('repos', 'renamed|' . fixture_registry::URL, 'tool_camp');
-        [$result, $emails] = $this->run_check();
+        [$result, $notices] = $this->run_check();
 
         $this->assertSame([], $result['pending']);
-        $this->assertCount(0, $emails);
+        $this->assertCount(0, $notices);
         $this->assertSame(['renamed', 'renamed', 'renamed'], array_column($result['open'], 'repo'));
     }
 
@@ -425,9 +440,9 @@ final class advisory_check_test extends \advanced_testcase {
 
         $clock->bump(HOURSECS);
         $plugininfo->release = '1.0.0';
-        [$result, $emails] = $this->run_check();
+        [$result, $notices] = $this->run_check();
         $this->assertSame(['EXAMPLE-2026-0001', 'EXAMPLE-2026-0002'], $this->ids($result['pending']));
-        $this->assertCount(1, $emails);
+        $this->assertCount(1, $notices);
         $this->assertEquals(
             (object) ['status' => 'affected', 'timefirstseen' => $clock->time(), 'timenotified' => $clock->time()],
             $DB->get_record('tool_camp_advisory', $where, $fields)
@@ -489,14 +504,14 @@ final class advisory_check_test extends \advanced_testcase {
         fixture_registry::install();
         \core_plugin_manager::instance()->get_plugin_info('tool_camp')->release = null;
 
-        [$result, $emails] = $this->run_check();
+        [$result, $notices] = $this->run_check();
 
         // All four advisories that name the plugin, also the one for releases from 99.0.0 on.
         $this->assertCount(4, $result['open']);
         $this->assertSame([advisories::UNCHECKED], array_values(array_unique(array_column($result['open'], 'result'))));
         $this->assertCount(4, $result['pending']);
-        $this->assertSame(0, $result['notified']);
-        $this->assertCount(0, $emails);
+        $this->assertSame(4, $result['notified']);
+        $this->assertCount(1, $notices);
     }
 
     /**
@@ -525,31 +540,25 @@ final class advisory_check_test extends \advanced_testcase {
     }
 
     /**
-     * Run the check, and return whether the notice about missing checks was sent and the number of emails.
+     * Run the check, and return whether the notice about missing checks was sent and the number of notices sent.
      *
      * @return array [bool, int]
      */
-    protected function stale_and_emails(): array {
-        [$result, $emails] = $this->run_check();
-        return [$result['stale'], count($emails)];
+    protected function stale_and_notices(): array {
+        [$result, $notices] = $this->run_check();
+        return [$result['stale'], count($notices)];
     }
 
     /**
      * Run the check.
      *
-     * @return array [result, emails it sent]
+     * @return array [result, notifications it stored for the one administrator]
      */
     protected function run_check(): array {
-        $sink = $this->redirectEmails();
-        // Moodle prints a line when it cannot send an email.
-        ob_start();
-        try {
-            $result = advisory_check::run();
-        } finally {
-            ob_end_clean();
-        }
-        $emails = $sink->get_messages();
-        $sink->close();
-        return [$result, $emails];
+        global $DB;
+        // The emails are held back until the test's transaction ends, so the stored notifications are counted.
+        $before = $DB->get_records('notifications');
+        $result = advisory_check::run();
+        return [$result, array_values(array_diff_key($DB->get_records('notifications'), $before))];
     }
 }

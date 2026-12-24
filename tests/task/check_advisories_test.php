@@ -41,22 +41,22 @@ final class check_advisories_test extends \advanced_testcase {
         $this->resetAfterTest();
         fixture_registry::install();
 
-        [$lines, $exception, $emails] = $this->run_task();
+        [$lines, $exception, $notices] = $this->run_task();
         $this->assertNull($exception);
         $this->assertSame([
             self::FETCHED,
             'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 3 new.',
             'tool_camp: notices accepted for 3 of 3.',
         ], $lines);
-        $this->assertCount(1, $emails);
+        $this->assertCount(1, $notices);
 
-        [$lines, $exception, $emails] = $this->run_task();
+        [$lines, $exception, $notices] = $this->run_task();
         $this->assertNull($exception);
         $this->assertSame([
             self::FETCHED,
             'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 0 new.',
         ], $lines);
-        $this->assertCount(0, $emails);
+        $this->assertCount(0, $notices);
     }
 
     /**
@@ -83,12 +83,12 @@ final class check_advisories_test extends \advanced_testcase {
         $registry = fixture_registry::install();
         set_config('repos', "# nothing\n", 'tool_camp');
 
-        [$lines, $exception, $emails] = $this->run_task();
+        [$lines, $exception, $notices] = $this->run_task();
         $this->assertNull($exception);
         $this->assertSame([
             'tool_camp: the advisory check did not run: the repository list is empty or none of its lines can be used.',
         ], $lines);
-        $this->assertCount(0, $emails);
+        $this->assertCount(0, $notices);
         $this->assertSame([], $registry->get_requests());
     }
 
@@ -173,7 +173,7 @@ final class check_advisories_test extends \advanced_testcase {
         $registry->add_repository('second', 'https://second.example');
         $registry->set_response(fixture_registry::URL . '/security-advisories.json', '', 503);
 
-        [$lines, $exception, $emails] = $this->run_task();
+        [$lines, $exception, $notices] = $this->run_task();
         $this->assertDebuggingCalledCount(1);
         $this->assertSame([
             'tool_camp: repository "example" (https://registry.example): FAILED, HTTP status 503.',
@@ -181,7 +181,7 @@ final class check_advisories_test extends \advanced_testcase {
             'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 3 new.',
             'tool_camp: notices accepted for 3 of 3.',
         ], $lines);
-        $this->assertCount(1, $emails);
+        $this->assertCount(1, $notices);
         $this->assertStringContainsString(get_string('checkincomplete', 'tool_camp', '1 of 2'), $exception->getMessage());
     }
 
@@ -189,6 +189,7 @@ final class check_advisories_test extends \advanced_testcase {
      * Each plugin that could not be checked has a line, with its version when it has no release.
      */
     public function test_unchecked(): void {
+        global $DB;
         $this->resetAfterTest();
         $registry = fixture_registry::install();
         $registry->set_json(fixture_registry::URL . '/security-advisories.json', ['advisories' => [
@@ -198,16 +199,17 @@ final class check_advisories_test extends \advanced_testcase {
         $plugininfo->versiondisk = 2026010100;
 
         foreach (['' => '2026010100', 'Release' => 'Release'] as $release => $printed) {
+            $DB->delete_records('tool_camp_advisory');
             $plugininfo->release = $release ?: null;
-            [$lines, $exception, $emails] = $this->run_task();
+            [$lines, $exception, $notices] = $this->run_task();
             $this->assertNull($exception);
             $this->assertSame([
                 'tool_camp: repository "example" (https://registry.example): fetched, 1 advisories.',
                 'tool_camp: 0 advisories affect installed plugins, 1 could not be checked, 1 new.',
                 'tool_camp: could not be checked: tool_camp ' . $printed . ' (EXAMPLE [31m-1).',
-                'tool_camp: notices accepted for 0 of 1.',
+                'tool_camp: notices accepted for 1 of 1.',
             ], $lines);
-            $this->assertCount(0, $emails);
+            $this->assertCount(1, $notices);
         }
     }
 
@@ -221,24 +223,47 @@ final class check_advisories_test extends \advanced_testcase {
         set_config('checkssince', time() - 4 * DAYSECS, 'tool_camp');
         $line = 'tool_camp: administrators were told that advisories are not being checked.';
 
-        [$lines, $exception, $emails] = $this->run_task();
+        [$lines, $exception, $notices] = $this->run_task();
         $this->assertSame($line, end($lines));
-        $this->assertCount(1, $emails);
+        $this->assertCount(1, $notices);
         $this->assertNotNull($exception);
 
-        [$lines, $exception, $emails] = $this->run_task();
+        [$lines, $exception, $notices] = $this->run_task();
         $this->assertNotContains($line, $lines);
-        $this->assertCount(0, $emails);
+        $this->assertCount(0, $notices);
         $this->assertNotNull($exception);
+    }
+
+    /**
+     * The same line follows when there is no repository, and the task does not fail.
+     */
+    public function test_no_repository_stale(): void {
+        $this->resetAfterTest();
+        fixture_registry::install();
+        set_config('repos', '', 'tool_camp');
+        set_config('checkssince', time() - 4 * DAYSECS, 'tool_camp');
+        $line = 'tool_camp: the advisory check did not run: the repository list is empty or none of its lines can be used.';
+
+        [$lines, $exception, $notices] = $this->run_task();
+        $this->assertNull($exception);
+        $this->assertSame([$line, 'tool_camp: administrators were told that advisories are not being checked.'], $lines);
+        $this->assertCount(1, $notices);
+
+        [$lines, $exception, $notices] = $this->run_task();
+        $this->assertNull($exception);
+        $this->assertSame([$line], $lines);
+        $this->assertCount(0, $notices);
     }
 
     /**
      * Run the task.
      *
-     * @return array [lines it printed, exception it threw or null, emails it sent]
+     * @return array [lines it printed, exception it threw or null, notifications it stored for the one administrator]
      */
     protected function run_task(): array {
-        $sink = $this->redirectEmails();
+        global $DB;
+        // The emails are held back until the test's transaction ends, so the stored notifications are counted.
+        $before = $DB->get_records('notifications');
         $exception = null;
         ob_start();
         try {
@@ -248,8 +273,7 @@ final class check_advisories_test extends \advanced_testcase {
         } finally {
             $output = ob_get_clean();
         }
-        $emails = $sink->get_messages();
-        $sink->close();
-        return [explode("\n", trim($output)), $exception, $emails];
+        $notices = array_values(array_diff_key($DB->get_records('notifications'), $before));
+        return [explode("\n", trim($output)), $exception, $notices];
     }
 }

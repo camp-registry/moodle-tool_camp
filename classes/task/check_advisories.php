@@ -55,6 +55,7 @@ class check_advisories extends \core\task\scheduled_task {
         $result = advisory_check::run();
         if ($result['norepos']) {
             mtrace('tool_camp: the advisory check did not run: the repository list is empty or none of its lines can be used.');
+            self::print_stale($result);
             return;
         }
 
@@ -83,12 +84,21 @@ class check_advisories extends \core\task\scheduled_task {
         if ($new > 0) {
             mtrace("tool_camp: notices accepted for {$result['notified']} of $new.");
         }
-        if ($result['stale']) {
-            mtrace('tool_camp: administrators were told that advisories are not being checked.');
-        }
+        self::print_stale($result);
 
         if (!$result['complete']) {
             throw new \moodle_exception('checkincomplete', 'tool_camp', '', $failed . ' of ' . count($result['repos']));
+        }
+    }
+
+    /**
+     * Print that administrators were told that the site is not being checked, if they were.
+     *
+     * @param array $result see {@see advisory_check::run}
+     */
+    protected static function print_stale(array $result): void {
+        if ($result['stale']) {
+            mtrace('tool_camp: administrators were told that advisories are not being checked.');
         }
     }
 }

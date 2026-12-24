@@ -135,10 +135,9 @@ final class upgrade_test extends \advanced_testcase {
         $this->assertSame(3, tool_camp_upgrade_convert_notified());
         $converted = $DB->get_records('tool_camp_advisory', null, '', 'advisoryid, id, timenotified');
 
-        $sink = $this->redirectEmails();
         $result = advisory_check::run();
 
-        $this->assertCount(1, $sink->get_messages());
+        $this->assertSame(1, $DB->count_records('notifications'));
         $this->assertSame(
             ['EXAMPLE-2026-0002', 'EXAMPLE-2026-0003'],
             array_column(array_column($result['pending'], 'advisory'), 'id')
