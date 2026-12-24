@@ -155,7 +155,7 @@ class advisory_store {
 
         $now = self::now();
         $open = [];
-        foreach (self::read('id ASC') as [$row, $entry]) {
+        foreach (self::read('id ASC', true) as [$row, $entry]) {
             $isopen = self::is_open($entry['result']);
             if ($entry['result'] !== $row->status) {
                 if (!$isopen) {
@@ -181,6 +181,9 @@ class advisory_store {
 
     /**
      * Every stored advisory that has a record, compared with what is installed now. Writes nothing.
+     *
+     * This is what the pages read. It makes no debugging note about a range that cannot be
+     * read; {@see compare} makes it when the check runs.
      *
      * @return array entries, the last reported first
      */
@@ -319,9 +322,10 @@ class advisory_store {
      * Every row that has a record, with its entry.
      *
      * @param string $sort
+     * @param bool $notes make the debugging note about a range that cannot be read
      * @return array of [row, entry]
      */
-    protected static function read(string $sort): array {
+    protected static function read(string $sort, bool $notes = false): array {
         global $DB;
 
         $installed = advisories::installed_plugins();
@@ -337,7 +341,7 @@ class advisory_store {
                 'advisory' => $advisory,
                 'component' => $row->component,
                 'repo' => $row->repo,
-                'result' => advisories::match($advisory, $plugin),
+                'result' => advisories::match($advisory, $plugin, $notes),
                 'installed' => $plugin !== null,
                 'release' => $plugin['release'] ?? '',
                 'version' => $plugin['version'] ?? '',

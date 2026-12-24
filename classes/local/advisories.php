@@ -191,9 +191,10 @@ class advisories {
      *
      * @param array $advisory from {@see normalise}
      * @param array|null $plugin entry of {@see installed_plugins}, null when the component is not installed
+     * @param bool $notes make the debugging note about a range that cannot be read, see {@see version_matches}
      * @return string one of AFFECTED, NOT_AFFECTED and UNCHECKED
      */
-    public static function match(array $advisory, ?array $plugin): string {
+    public static function match(array $advisory, ?array $plugin, bool $notes = true): string {
         if ($plugin === null) {
             return self::NOT_AFFECTED;
         }
@@ -207,7 +208,7 @@ class advisories {
         if ($advisory['range'] === '' || !preg_match('/^[vV]?[0-9]/', $plugin['release'])) {
             return self::UNCHECKED;
         }
-        return self::version_matches($plugin['release'], $advisory['range']) ? self::AFFECTED : self::NOT_AFFECTED;
+        return self::version_matches($plugin['release'], $advisory['range'], $notes) ? self::AFFECTED : self::NOT_AFFECTED;
     }
 
     /**
@@ -285,16 +286,24 @@ class advisories {
      * matcher is out of date — for a security warning, over-warning beats
      * silence.
      *
+     * The debugging note about such a clause can be left out. A page that shows
+     * stored advisories does that: the clause is text from a feed, and the note
+     * would be printed on the page, or end it where Moodle shows debugging notes
+     * as errors.
+     *
      * @param string $version release string, e.g. "1.2.0"
      * @param string $constraint e.g. ">=1.0, <1.2"
+     * @param bool $notes make the debugging note about a clause that cannot be read
      * @return bool
      */
-    public static function version_matches(string $version, string $constraint): bool {
+    public static function version_matches(string $version, string $constraint, bool $notes = true): bool {
         $key = self::version_key($version);
         foreach (explode(',', $constraint) as $clause) {
             if (!preg_match('/^(>=|<=|>|<|=)(.+)$/', trim($clause), $m)) {
-                // Moodle prints a debugging note as HTML, and the clause is text from a feed.
-                debugging('tool_camp: unparseable advisory constraint clause: ' . s($clause), DEBUG_DEVELOPER);
+                if ($notes) {
+                    // Moodle prints a debugging note as HTML, and the clause is text from a feed.
+                    debugging('tool_camp: unparseable advisory constraint clause: ' . s($clause), DEBUG_DEVELOPER);
+                }
                 continue;
             }
             $cmp = self::compare_keys($key, self::version_key(trim($m[2])));

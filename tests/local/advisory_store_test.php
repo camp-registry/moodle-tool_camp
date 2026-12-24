@@ -122,6 +122,26 @@ final class advisory_store_test extends \advanced_testcase {
     }
 
     /**
+     * A range that the matcher cannot read counts as covering the installed release. Reading the
+     * stored advisories, as the pages do, makes no debugging note about it. The check makes it.
+     */
+    public function test_unreadable_range(): void {
+        $this->resetAfterTest();
+        \core_plugin_manager::instance()->get_plugin_info('tool_camp')->release = '1.0.5';
+        $this->save([['advisoryId' => 'EXAMPLE-1', 'affectedVersions' => '1.0.3|1.0.4|<1.0.5,!=1.0.5']]);
+
+        $this->assertSame(advisories::AFFECTED, advisory_store::entries()[0]['result']);
+        $this->assertCount(1, advisory_store::open());
+        $this->assertDebuggingNotCalled();
+
+        $this->assertCount(1, advisory_store::compare());
+        $this->assertDebuggingCalledCount(2, [
+            'tool_camp: unparseable advisory constraint clause: 1.0.3|1.0.4|&lt;1.0.5',
+            'tool_camp: unparseable advisory constraint clause: !=1.0.5',
+        ]);
+    }
+
+    /**
      * A row is written when the feed or the repository's name changed, and only then.
      */
     public function test_save_feed_writes_changes_only(): void {
