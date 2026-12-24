@@ -21,7 +21,14 @@ description: |
     default; release candidates, betas and alphas on opt-in), and a release
     cooldown.
   - A scheduled task checks published security advisories against installed
-    plugins and emails administrators about affected ones.
+    plugins and tells administrators through Moodle's notifications. An
+    advisories page and a check under Reports > Security checks show what is
+    open on the site.
+
+  A new install is configured with https://camp-registry.org. From the first
+  cron run it fetches that repository's security-advisories.json every six
+  hours, and its packages.json when an administrator opens the browse page.
+  Emptying the repository list in the plugin's settings stops both.
 
   Requires Moodle 4.5 or later. Alpha.
 labels:

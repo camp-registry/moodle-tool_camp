@@ -27,18 +27,33 @@ Requires Moodle 4.5+. Alpha.
   and alphas only when the site opts in), an optional release cooldown
   ("only offer releases older than N days"), plus filtering to the site's
   own Moodle branch.
-- Security advisories (RFC §5.3): a scheduled task (every 6 hours) downloads
-  every configured repository's complete `security-advisories.json` feed and
-  matches the union locally against the site's installed plugins — no
-  repository learns what this site runs, and warnings don't depend on which
-  repository a plugin came through. New matches are emailed to site
-  administrators once.
+- Security advisories (RFC §5.3): a scheduled task (every 6 hours) downloads every configured repository's complete `security-advisories.json` feed and compares it on the site with the installed plugins. No repository learns what this site runs, and it does not matter where a plugin was installed from. See "Advisories" below.
 - Install flow: download to request-scoped temp → `hash_equals` the
   published SHA-256 → `\core\update\code_manager::unzip_plugin_file()` →
   redirect to the standard upgrade page. A hash mismatch aborts with
   nothing deployed.
 - Privacy (RFC §4.6): requests carry no site or user identifiers; mirrors
   see anonymous file downloads only.
+
+## Advisories
+
+- **Matching.** Where an advisory lists `$plugin->version` numbers, the installed plugin's number is compared with them. Otherwise the installed release is compared with the range as the advisory wrote it. A plugin that an advisory names and that cannot be compared either way, for example one with no release string, is reported as "could not be checked" and never skipped.
+- **Notices.** Site administrators are told through Moodle's messaging, as a web notification and an email by default. Each administrator can change that in their notification preferences. There is one notice for each advisory and plugin and no reminder. A notice says "Update to X or later" when the advisory has a fixed version, and that no fixed version is available when it has none. A withdrawn release gets a notice of its own, which says that it is not a security issue.
+- **Advisories page.** Site administration > Plugins > Admin tools > CAMP advisories lists the advisories open on this site, the advisories the repositories published most recently, and the state of the check for each repository. A button runs the check. Opening the page fetches nothing.
+- **Security check.** Reports > Security checks has a check "CAMP advisories". It reports open advisories by their highest severity, and warns when no repository is in use or no check has completed lately.
+- **A feed that cannot be read.** A check is complete only when the feed of every repository was fetched and read. Otherwise the task names the repository and the reason and ends as failed, and what the other repositories published is still compared and notified. After the number of days in the setting "Days without a complete advisory check" (3 by default), administrators get one notice that the site is not being checked.
+
+## What the plugin fetches, and how to stop it
+
+A new install has one line in its repository list, `camp|https://camp-registry.org`. An upgrade keeps the list the site has, including an empty one.
+
+- From the first cron run, the scheduled task "Check security advisories" fetches `security-advisories.json` from each repository in the list every six hours.
+- `packages.json` is fetched from each repository when an administrator opens "Browse CAMP plugins".
+- A plugin's ZIP is fetched when an administrator installs it from that page.
+
+Requests carry the user agent `tool_camp/<release>` and no site or user identifiers.
+
+To stop all of it, empty the repository list in the settings. The plugin's pages then show a warning, the task output says the check did not run, the security check reports it, and after the number of days in the setting above administrators get one notice that the site is not being checked.
 
 ## Not yet implemented
 
@@ -72,6 +87,9 @@ Site administration → Plugins → Admin tools:
   candidates, betas or alphas; a pre-release that is offered is marked as
   such in the catalogue
 - **Release cooldown** — sit out the first N hours/days of every release
+- **Days without a complete advisory check**: after this many days (3 by default) administrators get one notice that the site is not being checked, and the security check reports it
 
 Upgrading from a single-repository version migrates the old Repository URL
 setting to a `default|<url>` line automatically.
+
+Upgrading from 0.5.x to 0.6.0 keeps the repository list as it is and converts the record of advisory notices already sent, so none is sent again.
