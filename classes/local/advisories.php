@@ -35,7 +35,9 @@ namespace tool_camp\local;
  * Version matching mirrors camp/advisory.py in camp-tools: a comma-separated
  * AND of >=, <=, >, <, = clauses against dotted numeric versions. What
  * follows the numbers is compared in runs of text and runs of digits, a run
- * of digits as a number, so "-r10" is above "-r9".
+ * of digits as a number, so "-r10" is above "-r9". A suffix that names a
+ * pre-release (alpha, beta, rc) puts a version below the same numbers
+ * without a suffix; any other suffix puts it above.
  *
  * @package    tool_camp
  * @copyright  2026 the camp project
@@ -53,6 +55,9 @@ class advisories {
 
     /** @var string[] severities an advisory can have; any other value is read as 'unknown' */
     protected const SEVERITIES = ['critical', 'high', 'medium', 'low'];
+
+    /** @var string[] the words that make what follows a version's numbers a pre-release, the lowest first */
+    protected const PRERELEASES = ['alpha', 'beta', 'rc'];
 
     /**
      * Fetch one repository's advisory feed.
@@ -322,14 +327,10 @@ class advisories {
     }
 
     /**
-     * Sortable key: numeric dotted prefix, then any remaining suffix.
-     *
-     * The suffix is split into runs of text and runs of digits: "-r10" is
-     * "-r" and "10". It never starts with a digit, so two suffixes always
-     * hold the same kind of run at the same place.
+     * Sortable key: numeric dotted prefix, then what follows it.
      *
      * @param string $version
-     * @return array [string[] numbers, string[] runs of the suffix]
+     * @return array [string[] numbers, array key of the suffix, see {@see suffix_key}]
      */
     protected static function version_key(string $version): array {
         $version = ltrim($version, 'vV');
@@ -339,8 +340,45 @@ class advisories {
             $numbers = explode('.', $m[1]);
             $suffix = $m[2];
         }
+        return [$numbers, self::suffix_key($suffix)];
+    }
+
+    /**
+     * Key of what follows the numbers of a version. There are three classes, in this order:
+     *
+     * - a pre-release: the first letters of the suffix are alpha, beta or rc, in any case. It
+     *   sorts below the same numbers without a suffix, alpha below beta below rc, then by the
+     *   number after the word (none is below any number), then by what follows. Punctuation
+     *   before the word and between the word and its number is not compared, so 1.1.0-RC1,
+     *   1.1.0rc1 and 1.1.0-rc.1 are one version;
+     * - no suffix;
+     * - any other suffix. This is where -r2 is: a later release of the same numbers.
+     *
+     * Only the three whole words name a pre-release. A single letter does not: 1.2.0a stays
+     * above 1.2.0.
+     *
+     * What is left is split into runs of text and runs of digits: "-r10" is "-r" and "10". It
+     * never starts with a digit, so two keys of one class always hold the same kind of run at
+     * the same place.
+     *
+     * This is the rule of the registry's matcher, _suffix_key() in camp-tools' camp/advisory.py.
+     *
+     * @param string $suffix
+     * @return array [int class, string|null number of a pre-release, string[] runs]
+     */
+    protected static function suffix_key(string $suffix): array {
+        if ($suffix === '') {
+            return [0, null, []];
+        }
+        if (preg_match('/^[^0-9A-Za-z]*([A-Za-z]+)(?:[^0-9A-Za-z]*([0-9]+))?/', $suffix, $m)) {
+            $rank = array_search(strtolower($m[1]), self::PRERELEASES, true);
+            if ($rank !== false) {
+                preg_match_all('/\d+|\D+/', substr($suffix, strlen($m[0])), $runs);
+                return [$rank - count(self::PRERELEASES), $m[2] ?? null, $runs[0]];
+            }
+        }
         preg_match_all('/\d+|\D+/', $suffix, $runs);
-        return [$numbers, $runs[0]];
+        return [1, null, $runs[0]];
     }
 
     /**
@@ -352,7 +390,26 @@ class advisories {
      * @return int negative, zero or positive
      */
     protected static function compare_keys(array $a, array $b): int {
-        return self::compare_runs($a[0], $b[0]) ?: self::compare_runs($a[1], $b[1]);
+        [$classa, $numbera, $runsa] = $a[1];
+        [$classb, $numberb, $runsb] = $b[1];
+        return self::compare_runs($a[0], $b[0])
+            ?: $classa <=> $classb
+            ?: self::compare_numbers($numbera, $numberb)
+            ?: self::compare_runs($runsa, $runsb);
+    }
+
+    /**
+     * Compare the numbers of two pre-releases. No number is below any number.
+     *
+     * @param string|null $a
+     * @param string|null $b
+     * @return int negative, zero or positive
+     */
+    protected static function compare_numbers(?string $a, ?string $b): int {
+        if ($a === null || $b === null) {
+            return ($a !== null) <=> ($b !== null);
+        }
+        return self::compare_digits($a, $b);
     }
 
     /**

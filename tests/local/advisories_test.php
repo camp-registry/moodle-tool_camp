@@ -177,6 +177,46 @@ final class advisories_test extends \advanced_testcase {
     }
 
     /**
+     * A suffix that names a pre-release puts a release below the same numbers without a suffix.
+     * Any other suffix puts it above.
+     */
+    public function test_version_matches_prerelease(): void {
+        $cases = [
+            ['1.2.0-beta1', '<1.2.0', true],
+            ['1.2.0-beta1', '>=1.2.0', false],
+            ['1.2.0-beta1', '>1.1.9', true],
+            ['1.2.0', '>1.2.0-rc1', true],
+            ['1.2.0', '<=1.2.0-rc9', false],
+            // Alpha is below beta, and beta below rc, whatever their numbers.
+            ['1.2.0-alpha10', '<1.2.0-beta1', true],
+            ['1.2.0-rc1', '>1.2.0-beta9', true],
+            // Case and punctuation are not compared.
+            ['1.2.0-RC1', '=1.2.0rc1', true],
+            ['1.2.0-rc.1', '=1.2.0_rc1', true],
+            ['v5.3-rc1', '<v5.3', true],
+            // The number: leading zeros do not count, none is below any, and it can be longer than an integer.
+            ['1.2.0-beta01', '=1.2.0-beta1', true],
+            ['1.2.0-beta', '<1.2.0-beta0', true],
+            ['1.2.0-beta', '>1.2.0-alpha9', true],
+            ['1.2.0-beta99999999999999999999', '<1.2.0-beta100000000000000000000', true],
+            // What follows the number is compared as before.
+            ['1.2.0-beta1-r2', '>1.2.0-beta1', true],
+            ['1.2.0-beta1-r2', '<1.2.0-beta2', true],
+            ['1.2.0-beta1-r10', '>1.2.0-beta1-r9', true],
+            // Any other suffix is above the plain version, also one that only starts like a pre-release.
+            ['1.2.0-r1', '>1.2.0', true],
+            ['v5.3-r1', '>v5.3-rc2', true],
+            ['1.2.0a', '>1.2.0', true],
+            ['1.2.0-rcx', '>1.2.0', true],
+            ['1.2.0-alphabet', '>1.2.0', true],
+            ['1.2.0-r2-beta1', '>1.2.0', true],
+        ];
+        foreach ($cases as [$version, $constraint, $matches]) {
+            $this->assertSame($matches, advisories::version_matches($version, $constraint), "$version $constraint");
+        }
+    }
+
+    /**
      * A record as camp-registry.org publishes it.
      *
      * @return array the record of CAMP-2026-0004
