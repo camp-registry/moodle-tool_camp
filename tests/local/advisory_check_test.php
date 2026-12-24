@@ -199,6 +199,105 @@ final class advisory_check_test extends \advanced_testcase {
     }
 
     /**
+     * A run does not start while another one holds the lock, and releases the lock when it ends.
+     */
+    public function test_lock(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        // The PostgreSQL factory gives a process a lock it already holds, this one does not.
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
+        $check = new class extends advisory_check {
+            /** @var int do not wait */
+            protected const LOCK_TIMEOUT = 0;
+        };
+
+        $lock = \core\lock\lock_config::get_lock_factory('tool_camp')->get_lock('advisorycheck', 0);
+        try {
+            $check::run();
+            $this->fail('The check ran.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('checkrunning', $e->errorcode);
+        } finally {
+            $lock->release();
+        }
+        $this->assertSame([], $registry->get_requests());
+        $this->assertSame(0, advisory_store::check_state()['time']);
+
+        $sink = $this->redirectEmails();
+        $this->assertTrue($check::run()['complete']);
+        $this->assertTrue($check::run()['complete']);
+        $sink->close();
+    }
+
+    /**
+     * The lock is released when a run ends with an exception.
+     */
+    public function test_lock_after_exception(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        fixture_registry::install();
+        $CFG->lock_factory = '\core\lock\db_record_lock_factory';
+        \core\di::set(http::class, new class extends http {
+            #[\Override]
+            public function get(string $url, ?array $headers = null): string|false {
+                throw new \coding_exception('Broken');
+            }
+        });
+        try {
+            advisory_check::run();
+            $this->fail('The check ran.');
+        } catch (\coding_exception $e) {
+            $this->assertStringContainsString('Broken', $e->getMessage());
+        }
+
+        $lock = \core\lock\lock_config::get_lock_factory('tool_camp')->get_lock('advisorycheck', 0);
+        $this->assertNotFalse($lock);
+        $lock->release();
+    }
+
+    /**
+     * A user name and password in an address are used for the request and not stored.
+     *
+     * @dataProvider credentials_provider
+     * @param string $address as in the repository list
+     * @param string $stored
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('credentials_provider')]
+    public function test_credentials_are_not_stored(string $address, string $stored): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        set_config('repos', '', 'tool_camp');
+        $registry->add_repository('private', $address);
+
+        // Once with a feed that can be read and once with one that cannot.
+        foreach ([true, false] as $ok) {
+            if (!$ok) {
+                $registry->set_response($address . '/security-advisories.json', 'x');
+            }
+            [$result] = $this->run_check();
+            $this->assertSame([[$stored, $ok]], array_map(fn($repo): array => [$repo['url'], $repo['ok']], $result['repos']));
+            $this->assertSame($result['repos'], advisory_store::check_state()['repos']);
+            $this->assertStringNotContainsString('secret', get_config('tool_camp', 'lastcheck'));
+        }
+        $this->assertCount(2, $registry->get_requests($address . '/security-advisories.json'));
+    }
+
+    /**
+     * Addresses with and without credentials.
+     *
+     * @return array
+     */
+    public static function credentials_provider(): array {
+        return [
+            'User and password' => ['https://user:secret@host.example', 'https://host.example'],
+            'Password with an at sign' => ['https://user:p@secret@host.example/feed', 'https://host.example/feed'],
+            'User only' => ['https://secret@host.example:8443', 'https://host.example:8443'],
+            'At sign in the path' => ['https://host.example/feed@2', 'https://host.example/feed@2'],
+        ];
+    }
+
+    /**
      * There is one notice in each gap without a complete check.
      */
     public function test_stale(): void {

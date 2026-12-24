@@ -56,9 +56,22 @@ final class repository_test extends \advanced_testcase {
      */
     public function test_get_repos_empty(): void {
         $this->resetAfterTest();
+        unset_config('repos', 'tool_camp');
         $this->assertSame([], repository::get_repos());
         set_config('repos', '', 'tool_camp');
         $this->assertSame([], repository::get_repos());
+    }
+
+    /**
+     * A new installation has one repository, the CAMP registry.
+     */
+    public function test_default_repos(): void {
+        $this->resetAfterTest();
+        set_config('repos', repository::DEFAULT_REPOS, 'tool_camp');
+        $this->assertSame([
+            'camp' => ['name' => 'camp', 'url' => 'https://camp-registry.org', 'token' => '',
+                'mintier' => 0, 'minstability' => ''],
+        ], repository::get_repos());
     }
 
     /**

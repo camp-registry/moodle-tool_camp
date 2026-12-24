@@ -32,6 +32,10 @@ $search = optional_param('search', '', PARAM_RAW_TRIMMED);
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('browsetitle', 'tool_camp'));
 
+if (!\tool_camp\local\repository::get_repos()) {
+    echo $OUTPUT->notification(\tool_camp\output\advisories_page::no_repository_message(), 'warning');
+}
+
 $installable = \tool_camp\local\repository::get_installable();
 
 if ($search !== '') {

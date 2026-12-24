@@ -26,7 +26,8 @@ use tool_camp\local\feed_exception;
  *
  * The work is done by {@see advisory_check}. The task prints its result, and
  * fails when a repository could not be read, so that Moodle records it and
- * tries again. The feeds that were read have been used by then.
+ * tries again. The feeds that were read have been used by then. It also fails
+ * when another check, started from the advisories page, does not end in time.
  *
  * There is one notice for an advisory and a plugin. It is sent again only
  * when the plugin stopped being affected and is affected again later.
@@ -48,12 +49,12 @@ class check_advisories extends \core\task\scheduled_task {
     /**
      * Run the check and print its result.
      *
-     * @throws \moodle_exception when the check was not complete
+     * @throws \moodle_exception when the check was not complete, or another one is running
      */
     public function execute(): void {
         $result = advisory_check::run();
         if ($result['norepos']) {
-            mtrace('tool_camp: the advisory check did not run: no repository is configured.');
+            mtrace('tool_camp: the advisory check did not run: the repository list is empty or none of its lines can be used.');
             return;
         }
 

@@ -293,7 +293,8 @@ class advisories {
         $key = self::version_key($version);
         foreach (explode(',', $constraint) as $clause) {
             if (!preg_match('/^(>=|<=|>|<|=)(.+)$/', trim($clause), $m)) {
-                debugging('tool_camp: unparseable advisory constraint clause: ' . $clause, DEBUG_DEVELOPER);
+                // Moodle prints a debugging note as HTML, and the clause is text from a feed.
+                debugging('tool_camp: unparseable advisory constraint clause: ' . s($clause), DEBUG_DEVELOPER);
                 continue;
             }
             $cmp = self::compare_keys($key, self::version_key(trim($m[2])));

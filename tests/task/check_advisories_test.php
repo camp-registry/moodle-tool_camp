@@ -85,8 +85,38 @@ final class check_advisories_test extends \advanced_testcase {
 
         [$lines, $exception, $emails] = $this->run_task();
         $this->assertNull($exception);
-        $this->assertSame(['tool_camp: the advisory check did not run: no repository is configured.'], $lines);
+        $this->assertSame([
+            'tool_camp: the advisory check did not run: the repository list is empty or none of its lines can be used.',
+        ], $lines);
         $this->assertCount(0, $emails);
+        $this->assertSame([], $registry->get_requests());
+    }
+
+    /**
+     * The task fails when another check holds the lock, so that Moodle tries it again.
+     */
+    public function test_another_check_is_running(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        // A factory whose locks are all taken, so that the test does not wait.
+        $CFG->lock_factory = get_class(new class ('test') extends \core\lock\db_record_lock_factory {
+            /**
+             * Get no lock.
+             *
+             * @param string $resource
+             * @param int $timeout
+             * @param int $maxlifetime
+             * @return bool
+             */
+            public function get_lock($resource, $timeout, $maxlifetime = 86400) {
+                return false;
+            }
+        });
+
+        [$lines, $exception] = $this->run_task();
+        $this->assertSame('checkrunning', $exception->errorcode);
+        $this->assertSame([''], $lines);
         $this->assertSame([], $registry->get_requests());
     }
 

@@ -30,6 +30,11 @@ if ($hassiteconfig) {
         get_string('browsetitle', 'tool_camp'),
         new moodle_url('/admin/tool/camp/index.php')
     ));
+    $ADMIN->add('tools', new admin_externalpage(
+        'toolcampadvisories',
+        get_string('advisoriestitle', 'tool_camp'),
+        new moodle_url('/admin/tool/camp/advisories.php')
+    ));
 
     $settings = new admin_settingpage('toolcampsettings', get_string('pluginname', 'tool_camp'));
     $ADMIN->add('tools', $settings);
@@ -38,7 +43,7 @@ if ($hassiteconfig) {
         'tool_camp/repos',
         get_string('repos', 'tool_camp'),
         get_string('repos_desc', 'tool_camp'),
-        '',
+        \tool_camp\local\repository::DEFAULT_REPOS,
         PARAM_RAW
     ));
 

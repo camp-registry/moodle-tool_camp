@@ -28,11 +28,17 @@ namespace tool_camp\local;
  * A check is complete when the feed of every configured repository was
  * fetched and read. The feeds that were read are used either way.
  *
+ * Cron and the advisories page can both start a check. A lock keeps two from
+ * running at the same time.
+ *
  * @package    tool_camp
  * @copyright  2026 the camp project
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class advisory_check {
+    /** @var int seconds to wait for a check that is already running */
+    protected const LOCK_TIMEOUT = 10;
+
     /**
      * Fetch the feeds, store them, compare them with what is installed, and send the notices that are due.
      *
@@ -40,13 +46,31 @@ class advisory_check {
      *  - norepos (bool): no repository is configured, nothing was done
      *  - complete (bool)
      *  - repos (array): list of ['name', 'url', 'ok' => bool, 'reason', 'detail', 'advisories' => int];
-     *    for the reason and its detail see {@see feed_exception}
+     *    for the reason and its detail see {@see feed_exception}. The url is without a user name and password
      *  - open (array): the entries open after this run, see {@see advisory_store}
      *  - pending (array): the entries handed to the notifier in this run
      *  - notified (int): how many of those it reported as accepted
      *  - stale (bool): administrators were told in this run that the site is not being checked
+     * @throws \moodle_exception with the code checkrunning when another check is running
      */
     public static function run(): array {
+        $lock = \core\lock\lock_config::get_lock_factory('tool_camp')->get_lock('advisorycheck', static::LOCK_TIMEOUT);
+        if (!$lock) {
+            throw new \moodle_exception('checkrunning', 'tool_camp');
+        }
+        try {
+            return self::run_locked();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * The check itself, for the holder of the lock.
+     *
+     * @return array see {@see run}
+     */
+    protected static function run_locked(): array {
         $time = \core\di::get(\core\clock::class)->time();
         $configured = repository::get_repos();
         if (!$configured) {
@@ -107,7 +131,7 @@ class advisory_check {
     protected static function read_repository(array $repo, array &$seen): array {
         $result = [
             'name' => $repo['name'],
-            'url' => $repo['url'],
+            'url' => self::public_address($repo['url']),
             'ok' => true,
             'reason' => '',
             'detail' => '',
@@ -120,5 +144,15 @@ class advisory_check {
         }
         $result['advisories'] = advisory_store::save_feed($repo['name'], $feed, $seen);
         return $result;
+    }
+
+    /**
+     * A repository's address without the user name and password it can contain.
+     *
+     * @param string $url
+     * @return string
+     */
+    protected static function public_address(string $url): string {
+        return preg_replace('~^(https?://)[^/?#]*@~i', '$1', $url);
     }
 }

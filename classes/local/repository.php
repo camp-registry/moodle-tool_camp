@@ -44,6 +44,9 @@ namespace tool_camp\local;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class repository {
+    /** @var string the repository list of a new installation */
+    public const DEFAULT_REPOS = 'camp|https://camp-registry.org';
+
     /**
      * The configured repositories, in priority order.
      *
