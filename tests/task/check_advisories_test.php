@@ -32,7 +32,7 @@ use tool_camp\tests\fixture_registry;
  */
 final class check_advisories_test extends \advanced_testcase {
     /** @var string line about a feed that was read */
-    protected const FETCHED = 'tool_camp: repository "example" (https://registry.example): fetched, 7 advisories.';
+    protected const FETCHED = 'tool_camp: repository "example" (https://registry.example): fetched, advisories in the feed: 7.';
 
     /**
      * A complete check prints what it did and does not fail, with new advisories and without.
@@ -45,7 +45,7 @@ final class check_advisories_test extends \advanced_testcase {
         $this->assertNull($exception);
         $this->assertSame([
             self::FETCHED,
-            'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 3 new.',
+            'tool_camp: advisories that affect installed plugins: 3; could not be checked: 0; new: 3.',
             'tool_camp: notices accepted for 3 of 3.',
         ], $lines);
         $this->assertCount(1, $notices);
@@ -54,7 +54,7 @@ final class check_advisories_test extends \advanced_testcase {
         $this->assertNull($exception);
         $this->assertSame([
             self::FETCHED,
-            'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 0 new.',
+            'tool_camp: advisories that affect installed plugins: 3; could not be checked: 0; new: 0.',
         ], $lines);
         $this->assertCount(0, $notices);
     }
@@ -70,8 +70,8 @@ final class check_advisories_test extends \advanced_testcase {
         [$lines, $exception] = $this->run_task();
         $this->assertNull($exception);
         $this->assertSame([
-            'tool_camp: repository "example" (https://registry.example): fetched, 0 advisories.',
-            'tool_camp: 0 advisories affect installed plugins, 0 could not be checked, 0 new.',
+            'tool_camp: repository "example" (https://registry.example): fetched, advisories in the feed: 0.',
+            'tool_camp: advisories that affect installed plugins: 0; could not be checked: 0; new: 0.',
         ], $lines);
     }
 
@@ -143,7 +143,7 @@ final class check_advisories_test extends \advanced_testcase {
         $this->assertDebuggingCalledCount($status === 200 ? 0 : 1);
         $this->assertSame([
             'tool_camp: repository "example" (https://registry.example): FAILED, ' . $printed . '.',
-            'tool_camp: 0 advisories affect installed plugins, 0 could not be checked, 0 new.',
+            'tool_camp: advisories that affect installed plugins: 0; could not be checked: 0; new: 0.',
         ], $lines);
         $this->assertInstanceOf(\moodle_exception::class, $exception);
         $this->assertStringContainsString(get_string('checkincomplete', 'tool_camp', '1 of 1'), $exception->getMessage());
@@ -177,8 +177,8 @@ final class check_advisories_test extends \advanced_testcase {
         $this->assertDebuggingCalledCount(1);
         $this->assertSame([
             'tool_camp: repository "example" (https://registry.example): FAILED, HTTP status 503.',
-            'tool_camp: repository "second" (https://second.example): fetched, 7 advisories.',
-            'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 3 new.',
+            'tool_camp: repository "second" (https://second.example): fetched, advisories in the feed: 7.',
+            'tool_camp: advisories that affect installed plugins: 3; could not be checked: 0; new: 3.',
             'tool_camp: notices accepted for 3 of 3.',
         ], $lines);
         $this->assertCount(1, $notices);
@@ -204,8 +204,8 @@ final class check_advisories_test extends \advanced_testcase {
             [$lines, $exception, $notices] = $this->run_task();
             $this->assertNull($exception);
             $this->assertSame([
-                'tool_camp: repository "example" (https://registry.example): fetched, 1 advisories.',
-                'tool_camp: 0 advisories affect installed plugins, 1 could not be checked, 1 new.',
+                'tool_camp: repository "example" (https://registry.example): fetched, advisories in the feed: 1.',
+                'tool_camp: advisories that affect installed plugins: 0; could not be checked: 1; new: 1.',
                 'tool_camp: could not be checked: tool_camp ' . $printed . ' (EXAMPLE [31m-1).',
                 'tool_camp: notices accepted for 1 of 1.',
             ], $lines);

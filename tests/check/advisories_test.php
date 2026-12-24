@@ -79,7 +79,7 @@ final class advisories_test extends \advanced_testcase {
         $result = (new advisories())->get_result();
         $this->assertSame($status, $result->get_status());
         $this->assertSame(
-            'Advisories open for installed plugins: ' . count($severities) . ", for 1 plugins. Highest severity: $highest.",
+            'Advisories open for installed plugins: ' . count($severities) . ". Plugins they cover: 1. Highest severity: $highest.",
             $result->get_summary()
         );
         $this->assertSame(count($severities), substr_count($result->get_details(), '<li>'));

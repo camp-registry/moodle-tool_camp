@@ -63,7 +63,7 @@ class check_advisories extends \core\task\scheduled_task {
         foreach ($result['repos'] as $repo) {
             $line = 'tool_camp: repository "' . $repo['name'] . '" (' . $repo['url'] . '): ';
             if ($repo['ok']) {
-                mtrace($line . 'fetched, ' . $repo['advisories'] . ' advisories.');
+                mtrace($line . 'fetched, advisories in the feed: ' . $repo['advisories'] . '.');
             } else {
                 $failed++;
                 mtrace($line . 'FAILED, ' . feed_exception::describe($repo['reason'], $repo['detail']) . '.');
@@ -73,8 +73,8 @@ class check_advisories extends \core\task\scheduled_task {
         $unchecked = array_filter($result['open'], fn(array $entry): bool => $entry['result'] === advisories::UNCHECKED);
         $affected = count($result['open']) - count($unchecked);
         $new = count($result['pending']);
-        mtrace("tool_camp: $affected advisories affect installed plugins, " . count($unchecked)
-            . " could not be checked, $new new.");
+        mtrace("tool_camp: advisories that affect installed plugins: $affected; could not be checked: "
+            . count($unchecked) . "; new: $new.");
         foreach ($unchecked as $entry) {
             $release = $entry['release'] !== '' ? $entry['release'] : $entry['version'];
             // The id is from the feed, so its control characters are not printed.

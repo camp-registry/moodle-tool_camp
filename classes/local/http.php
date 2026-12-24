@@ -89,8 +89,9 @@ class http {
      *  - 'curl': a cURL error, the detail is "<errno>: <message>"
      *  - 'status': any HTTP status but 200, the detail is the status code
      *  - 'blocked': there was no response and no cURL error, which is what the
-     *    site's cURL security settings leave when they refuse an address, or
-     *    the address is not an http or https one; there is no detail
+     *    site's cURL security settings leave when they refuse an address, when
+     *    the host name does not resolve, or when the address is not an http or
+     *    https one; there is no detail
      *
      * Both values are '' after a success, and after a download() that made no
      * request because its file could not be opened.
@@ -187,7 +188,7 @@ class http {
             return $this->fail('curl', $errno . ': ' . \core_text::substr($message, 0, 200));
         }
 
-        // There is no status when the site's cURL security settings refused the URL.
+        // There is no status when the site's cURL security settings refused the URL, and they refuse a host that does not resolve.
         $status = $curl->get_info()['http_code'] ?? 0;
         if ($status != 200) {
             $reason = $status ? $this->last_status_line($curl->get_raw_response()) : 'Unknown cURL error';

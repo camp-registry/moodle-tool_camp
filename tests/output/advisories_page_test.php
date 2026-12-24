@@ -90,7 +90,7 @@ final class advisories_page_test extends \advanced_testcase {
 
         $this->assertSame(["Last complete check: $date", "Last run: $date"], $page->state_lines());
         $this->assertSame(
-            [['example', 'https://registry.example', 'Fetched, 7 advisories']],
+            [['example', 'https://registry.example', 'Fetched, advisories in the feed: 7']],
             $this->rows($page->repositories_table())
         );
         $this->assertCount($requests, $registry->get_requests());
@@ -181,7 +181,7 @@ final class advisories_page_test extends \advanced_testcase {
         ], $page->state_lines());
         $this->assertSame([
             ['example', 'https://registry.example', 'Failed: cURL error 6: No host &lt;b&gt;'],
-            ['second', 'https://second.example', 'Fetched, 0 advisories'],
+            ['second', 'https://second.example', 'Fetched, advisories in the feed: 0'],
         ], $this->rows($page->repositories_table()));
         $this->assertSame(['No advisory check has completed since ' . userdate(1800000000) . '.'], $page->warnings());
     }
