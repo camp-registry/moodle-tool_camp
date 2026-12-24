@@ -187,7 +187,8 @@ final class advisories_page_test extends \advanced_testcase {
     }
 
     /**
-     * Without a usable repository there is a warning with a link to the settings.
+     * Without a usable repository there is a warning with a link to the settings, and no debugging
+     * note about a line that cannot be used: a note would be printed on the page.
      */
     public function test_no_repository(): void {
         $this->resetAfterTest();
@@ -195,7 +196,7 @@ final class advisories_page_test extends \advanced_testcase {
         foreach (['', '# nothing', 'not a repository'] as $repos) {
             set_config('repos', $repos, 'tool_camp');
             $warnings = (new advisories_page())->warnings();
-            $this->assertDebuggingCalledCount($repos === 'not a repository' ? 1 : 0);
+            $this->assertDebuggingNotCalled();
             $this->assertSame([advisories_page::no_repository_message()], $warnings);
             $this->assertStringContainsString('/admin/settings.php?section=toolcampsettings"', $warnings[0]);
         }

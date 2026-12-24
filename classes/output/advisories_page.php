@@ -58,7 +58,7 @@ class advisories_page {
         $this->open = self::sort_open(advisory_store::open());
         $this->entries = advisory_store::entries();
         $this->state = advisory_store::check_state();
-        $this->hasrepositories = (bool) repository::get_repos();
+        $this->hasrepositories = repository::has_repos();
     }
 
     /**

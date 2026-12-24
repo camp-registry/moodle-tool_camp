@@ -81,7 +81,7 @@ class advisories extends \core\check\check {
                 'severity' => get_string('severity_' . $severity, 'tool_camp'),
             ])];
         }
-        if (!repository::get_repos()) {
+        if (!repository::has_repos()) {
             $found[] = [result::WARNING, get_string('checknorepos', 'tool_camp')];
         }
         if (advisory_store::last_complete() === 0) {
@@ -118,6 +118,7 @@ class advisories extends \core\check\check {
             'installed' => advisories_page::installed_version($entry),
             'result' => get_string('result_' . $entry['result'], 'tool_camp'),
             'severity' => get_string('severity_' . $entry['advisory']['severity'], 'tool_camp'),
+            'kind' => get_string('kind_' . $entry['advisory']['kind'], 'tool_camp'),
             'advisory' => advisories_page::advisory($entry['advisory'], ' '),
             'fixedin' => advisories_page::fixed_in($entry['advisory']),
         ]);

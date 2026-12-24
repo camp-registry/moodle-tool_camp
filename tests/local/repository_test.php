@@ -91,6 +91,23 @@ final class repository_test extends \advanced_testcase {
     }
 
     /**
+     * has_repos() says whether a line can be used, and makes no debugging note about one that cannot.
+     */
+    public function test_has_repos(): void {
+        $this->resetAfterTest();
+        foreach (array_column(self::malformed_line_provider(), 0) as $line) {
+            set_config('repos', $line, 'tool_camp');
+            $this->assertFalse(repository::has_repos(), $line);
+
+            set_config('repos', $line . "\nmain|https://registry.example", 'tool_camp');
+            $this->assertTrue(repository::has_repos(), $line);
+        }
+        set_config('repos', '', 'tool_camp');
+        $this->assertFalse(repository::has_repos());
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
      * Lines that are not repositories.
      *
      * @return array

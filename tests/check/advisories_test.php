@@ -113,6 +113,18 @@ final class advisories_test extends \advanced_testcase {
     }
 
     /**
+     * A list whose lines cannot be used is the same, and the check makes no debugging note:
+     * the note would be printed on the security report.
+     */
+    public function test_no_usable_repository(): void {
+        $this->resetAfterTest();
+        $this->check(fixture_registry::install(), []);
+        set_config('repos', "not a repository\nplain|http:registry.example", 'tool_camp');
+        $this->assert_result(result::WARNING, get_string('checknorepos', 'tool_camp'));
+        $this->assertDebuggingNotCalled();
+    }
+
+    /**
      * The check warns until a check has completed.
      */
     public function test_never(): void {
@@ -162,7 +174,8 @@ final class advisories_test extends \advanced_testcase {
         $this->assertSame(result::WARNING, $result->get_status());
         $this->assertSame(get_string('checkunchecked', 'tool_camp', 1), $result->get_summary());
         $this->assertStringContainsString(
-            '<li>tool_camp, installed: version 2026010100. Could not be checked. Severity: Critical. E-1. Fixed in: None.</li>',
+            '<li>tool_camp, installed: version 2026010100. Could not be checked. Severity: Critical. Type: Security. E-1. '
+                . 'Fixed in: None.</li>',
             $result->get_details()
         );
     }
@@ -196,7 +209,7 @@ final class advisories_test extends \advanced_testcase {
         $this->assertStringContainsString(get_string('checknorepos', 'tool_camp'), $details);
         $this->assertStringContainsString(get_string('checkstale', 'tool_camp', userdate(1800000000)), $details);
         $this->assertStringContainsString(get_string('checkunchecked', 'tool_camp', 1), $details);
-        $this->assertStringContainsString('<li>tool_camp, installed: 1.0.0. Affected. Severity: High. '
+        $this->assertStringContainsString('<li>tool_camp, installed: 1.0.0. Affected. Severity: High. Type: Security. '
             . '&lt;b&gt;Title&lt;/b&gt; &amp; more '
             . '<a rel="noreferrer" href="https://registry.example/1.html?a=1&amp;b=2">E-1</a>. '
             . 'Fixed in: 2.0.0&lt;i&gt;.</li>', $details);

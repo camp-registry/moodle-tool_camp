@@ -58,9 +58,10 @@ class repository {
      * enforced; plain http is permitted only in developer debug mode so a
      * locally served repository can be tested.
      *
+     * @param bool $notes make the debugging note about a line that is ignored
      * @return array repository name => ['name', 'url', 'token', 'mintier', 'minstability']
      */
-    public static function get_repos(): array {
+    public static function get_repos(bool $notes = true): array {
         $repos = [];
         foreach (preg_split('/\R/', (string) get_config('tool_camp', 'repos')) as $line) {
             $line = trim($line);
@@ -69,14 +70,18 @@ class repository {
             }
             $parts = array_map('trim', explode('|', $line));
             if (count($parts) < 2 || !preg_match('/^[a-zA-Z0-9_-]+$/', $parts[0])) {
-                debugging('tool_camp: ignoring malformed repository line: ' . $line, DEBUG_DEVELOPER);
+                if ($notes) {
+                    debugging('tool_camp: ignoring malformed repository line: ' . $line, DEBUG_DEVELOPER);
+                }
                 continue;
             }
             $url = rtrim($parts[1], '/');
             $ishttps = strpos($url, 'https://') === 0;
             $isdevhttp = strpos($url, 'http://') === 0 && debugging('', DEBUG_DEVELOPER);
             if (!$ishttps && !$isdevhttp) {
-                debugging('tool_camp: ignoring non-https repository line: ' . $line, DEBUG_DEVELOPER);
+                if ($notes) {
+                    debugging('tool_camp: ignoring non-https repository line: ' . $line, DEBUG_DEVELOPER);
+                }
                 continue;
             }
             $repo = ['name' => $parts[0], 'url' => $url, 'token' => '', 'mintier' => 0,
@@ -98,6 +103,20 @@ class repository {
             }
         }
         return $repos;
+    }
+
+    /**
+     * Whether the repository list has a line that can be used.
+     *
+     * For what only says whether the site has a repository: the pages' warning and the
+     * security check. It makes no debugging note about a line that is ignored. The note
+     * would be printed on those pages, and where Moodle shows debugging notes as errors
+     * it would end them, Reports > Security checks among them.
+     *
+     * @return bool
+     */
+    public static function has_repos(): bool {
+        return (bool) self::get_repos(false);
     }
 
     /**
