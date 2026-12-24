@@ -147,6 +147,7 @@ final class http_test extends \advanced_testcase {
         $this->assertFalse(\core\di::get(http::class)->get('https://registry.example/hello'));
         $this->assertDebuggingCalled('cURL request for "https://registry.example/hello" failed, '
             . "HTTP response code: HTTP/1.1 404 Fixture\r\n");
+        $this->assertSame(['code' => 'status', 'detail' => '404'], \core\di::get(http::class)->last_error());
     }
 
     /**
@@ -159,6 +160,47 @@ final class http_test extends \advanced_testcase {
 
         $this->assertFalse(\core\di::get(http::class)->get('https://registry.example/hello'));
         $this->assertDebuggingCalled('cURL request for "https://registry.example/hello" failed with: Timed out (28)');
+        $this->assertSame(['code' => 'curl', 'detail' => '28: Timed out'], \core\di::get(http::class)->last_error());
+    }
+
+    /**
+     * The message of a cURL error is kept on one line, in valid UTF-8 and at a limited length.
+     */
+    public function test_last_error_curl_message(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $http = \core\di::get(http::class);
+
+        $registry->set_curl_error('https://registry.example/hello', 35, "First\r\n\tsecond\xff\0 ");
+        $this->assertFalse($http->get('https://registry.example/hello'));
+        $this->assertSame(['code' => 'curl', 'detail' => '35: First second'], $http->last_error());
+
+        $registry->set_curl_error('https://registry.example/hello', 35, str_repeat('é', 300));
+        $this->assertFalse($http->get('https://registry.example/hello'));
+        $this->assertSame('35: ' . str_repeat('é', 200), $http->last_error()['detail']);
+        $this->assertDebuggingCalledCount(2);
+    }
+
+    /**
+     * There is no error before the first request, and none after a success.
+     */
+    public function test_last_error_is_cleared(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $registry->set_response('https://registry.example/hello', 'Hello');
+        $http = \core\di::get(http::class);
+        $none = ['code' => '', 'detail' => ''];
+        $this->assertSame($none, $http->last_error());
+
+        $http->get('ftp://registry.example/hello');
+        $this->assertSame(['code' => 'blocked', 'detail' => ''], $http->last_error());
+        $http->get('https://registry.example/hello');
+        $this->assertSame($none, $http->last_error());
+
+        $http->download('ftp://registry.example/hello', make_request_directory() . '/file');
+        $this->assertSame(['code' => 'blocked', 'detail' => ''], $http->last_error());
+        $http->download('https://registry.example/hello', make_request_directory() . '/file');
+        $this->assertSame($none, $http->last_error());
     }
 
     /**
@@ -214,6 +256,7 @@ final class http_test extends \advanced_testcase {
             'Blocked https://127.0.0.1/packages.json: The URL is blocked. [user 0]',
             'cURL request for "https://127.0.0.1/packages.json" failed, HTTP response code: Unknown cURL error',
         ]);
+        $this->assertSame(['code' => 'blocked', 'detail' => ''], \core\di::get(http::class)->last_error());
     }
 
     /**

@@ -29,6 +29,11 @@
  * @return bool
  */
 function xmldb_tool_camp_upgrade($oldversion): bool {
+    global $DB;
+
+    require_once(__DIR__ . '/upgradelib.php');
+    $dbman = $DB->get_manager();
+
     if ($oldversion < 2026071500) {
         // The single repourl setting became the ordered multi-repository
         // list (RFC §6.3). Migrate the configured URL as the sole entry.
@@ -38,6 +43,34 @@ function xmldb_tool_camp_upgrade($oldversion): bool {
         }
         unset_config('repourl', 'tool_camp');
         upgrade_plugin_savepoint(true, 2026071500, 'tool', 'camp');
+    }
+
+    if ($oldversion < 2026122400) {
+        // The advisories of the configured repositories, and what this site knows about each.
+        $table = new xmldb_table('tool_camp_advisory');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('advisoryid', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('component', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('repo', XMLDB_TYPE_CHAR, '100', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('reportedat', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('record', XMLDB_TYPE_TEXT, null, null, null, null, null);
+        $table->add_field('status', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('timefirstseen', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timenotified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_index('advisoryid-component', XMLDB_INDEX_UNIQUE, ['advisoryid', 'component']);
+        $table->add_index('reportedat', XMLDB_INDEX_NOTUNIQUE, ['reportedat']);
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        // Advisories that 0.5.x sent a notice about are not sent again.
+        tool_camp_upgrade_convert_notified();
+        tool_camp_upgrade_keep_repos();
+        // Days without a complete check are counted from here.
+        set_config('checkssince', time(), 'tool_camp');
+        upgrade_plugin_savepoint(true, 2026122400, 'tool', 'camp');
     }
     return true;
 }

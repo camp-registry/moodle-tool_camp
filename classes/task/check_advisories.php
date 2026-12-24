@@ -17,17 +17,19 @@
 namespace tool_camp\task;
 
 use tool_camp\local\advisories;
+use tool_camp\local\advisory_check;
+use tool_camp\local\feed_exception;
 
 /**
  * Scheduled advisory check (RFC §5.3): warn administrators when a
  * published security advisory affects a plugin installed on this site.
  *
- * Pull-based and privacy-preserving: the task downloads the complete
- * advisory feed and matches it locally; the repository never learns which
- * plugins this site runs (RFC §4.6). Each advisory/plugin pair is emailed
- * to the site administrators once; already-notified pairs are remembered
- * in plugin config and re-announced only if the advisory is republished
- * against a newly affected installed version.
+ * The work is done by {@see advisory_check}. The task prints its result, and
+ * fails when a repository could not be read, so that Moodle records it and
+ * tries again. The feeds that were read have been used by then.
+ *
+ * There is one notice for an advisory and a plugin. It is sent again only
+ * when the plugin stopped being affected and is affected again later.
  *
  * @package    tool_camp
  * @copyright  2026 the camp project
@@ -44,133 +46,48 @@ class check_advisories extends \core\task\scheduled_task {
     }
 
     /**
-     * Fetch the feed, match locally, notify administrators of new matches.
+     * Run the check and print its result.
+     *
+     * @throws \moodle_exception when the check was not complete
      */
     public function execute(): void {
-        if (!\tool_camp\local\repository::get_repos()) {
-            mtrace('tool_camp: no repositories configured, skipping advisory check.');
+        $result = advisory_check::run();
+        if ($result['norepos']) {
+            mtrace('tool_camp: the advisory check did not run: no repository is configured.');
             return;
         }
 
-        $matches = advisories::affecting_installed();
-        if (!$matches) {
-            mtrace('tool_camp: no advisories affect installed plugins.');
-            return;
-        }
-
-        $notified = json_decode((string) get_config('tool_camp', 'notifiedadvisories'), true);
-        $notified = is_array($notified) ? $notified : [];
-
-        $new = [];
-        foreach ($matches as $match) {
-            $key = $match['repo'] . '|' . ($match['advisory']['advisoryId'] ?? '') . '|' . $match['component'];
-            if (!in_array($key, $notified, true)) {
-                $new[] = $match;
-                $notified[] = $key;
-            }
-        }
-        mtrace('tool_camp: ' . count($matches) . ' advisory match(es), ' . count($new) . ' new.');
-        if (!$new) {
-            return;
-        }
-
-        if ($this->notify_admins($new)) {
-            set_config('notifiedadvisories', json_encode($notified), 'tool_camp');
-        } else {
-            // Nothing reached an administrator; leave the matches unmarked
-            // so the next run tries again rather than going silent.
-            mtrace('tool_camp: not marking advisories as notified; will retry next run.');
-        }
-    }
-
-    /**
-     * Email every site administrator about newly matched advisories.
-     *
-     * @param array $matches from {@see advisories::affecting_installed}
-     * @return bool true if at least one email was sent
-     */
-    protected function notify_admins(array $matches): bool {
-        $message = $this->build_message($matches);
-        // Moodle's email_to_user() reads the text body as HTML when it makes
-        // the text part, so the text has to be escaped to come out as written.
-        $text = $this->escape($message['text']);
-
-        $sent = 0;
         $failed = 0;
-        foreach (get_admins() as $admin) {
-            if (email_to_user($admin, \core_user::get_noreply_user(), $message['subject'], $text, $message['html'])) {
-                $sent++;
+        foreach ($result['repos'] as $repo) {
+            $line = 'tool_camp: repository "' . $repo['name'] . '" (' . $repo['url'] . '): ';
+            if ($repo['ok']) {
+                mtrace($line . 'fetched, ' . $repo['advisories'] . ' advisories.');
             } else {
                 $failed++;
+                mtrace($line . 'FAILED, ' . feed_exception::describe($repo['reason'], $repo['detail']) . '.');
             }
         }
-        mtrace("tool_camp: notified $sent administrator(s)"
-            . ($failed ? ", $failed email(s) failed to send" : '') . '.');
-        return $sent > 0;
-    }
 
-    /**
-     * Build the email about newly matched advisories.
-     *
-     * The feed is untrusted: no value from it is markup in the HTML body, and
-     * its link is only a link there when it is an http or https URL.
-     *
-     * @param array $matches from {@see advisories::affecting_installed}
-     * @return array of 'subject', 'text' (plain, not escaped) and 'html'
-     */
-    protected function build_message(array $matches): array {
-        global $SITE;
-
-        $intro = get_string('advisoryemailintro', 'tool_camp');
-        $outro = get_string('advisoryemailoutro', 'tool_camp');
-
-        $text = [$intro];
-        $html = [$this->escape($intro)];
-        foreach ($matches as $match) {
-            $advisory = $match['advisory'];
-            $values = [
-                'component' => $match['component'],
-                'release' => $match['release'],
-                'severity' => strtoupper((string) ($advisory['severity'] ?? '')),
-                'id' => (string) ($advisory['advisoryId'] ?? ''),
-                'title' => (string) ($advisory['title'] ?? ''),
-                'affected' => (string) ($advisory['affectedVersions'] ?? ''),
-                'link' => (string) ($advisory['link'] ?? ''),
-                'repo' => $match['repo'],
-            ];
-            // One line per value, so that a value cannot pass for another paragraph of the text.
-            $values = array_map(fn(string $value): string => trim(preg_replace('/[ \t\r\n\f\v]+/', ' ', $value)), $values);
-            $text[] = get_string('advisoryemailline', 'tool_camp', (object) $values);
-
-            $escaped = array_map([$this, 'escape'], $values);
-            if (preg_match('~^https?://[^ ]+$~i', $values['link'])) {
-                $escaped['link'] = '<a href="' . $escaped['link'] . '">' . $escaped['link'] . '</a>';
-            }
-            $html[] = get_string('advisoryemailline', 'tool_camp', (object) $escaped);
+        $unchecked = array_filter($result['open'], fn(array $entry): bool => $entry['result'] === advisories::UNCHECKED);
+        $affected = count($result['open']) - count($unchecked);
+        $new = count($result['pending']);
+        mtrace("tool_camp: $affected advisories affect installed plugins, " . count($unchecked)
+            . " could not be checked, $new new.");
+        foreach ($unchecked as $entry) {
+            $release = $entry['release'] !== '' ? $entry['release'] : $entry['version'];
+            // The id is from the feed, so its control characters are not printed.
+            $id = preg_replace('/[\x00-\x20\x7F]+/', ' ', $entry['advisory']['id']);
+            mtrace("tool_camp: could not be checked: {$entry['component']} $release ($id).");
         }
-        $text[] = $outro;
-        $html[] = $this->escape($outro);
+        if ($new > 0) {
+            mtrace("tool_camp: notices accepted for {$result['notified']} of $new.");
+        }
+        if ($result['stale']) {
+            mtrace('tool_camp: administrators were told that advisories are not being checked.');
+        }
 
-        return [
-            'subject' => get_string('advisoryemailsubject', 'tool_camp', (object) [
-                'count' => count(array_unique(array_column($matches, 'component'))),
-                'site' => format_string($SITE->fullname),
-            ]),
-            'text' => implode("\n\n", $text),
-            'html' => '<p>' . implode("</p>\n<p>", $html) . '</p>',
-        ];
-    }
-
-    /**
-     * Escape plain text for HTML.
-     *
-     * Not s(), which leaves numeric character references as they are: "&#60;"
-     * in a title would then be shown as "<".
-     *
-     * @param string $value
-     * @return string
-     */
-    protected function escape(string $value): string {
-        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401);
+        if (!$result['complete']) {
+            throw new \moodle_exception('checkincomplete', 'tool_camp', '', $failed . ' of ' . count($result['repos']));
+        }
     }
 }

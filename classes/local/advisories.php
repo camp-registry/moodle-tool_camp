@@ -59,81 +59,26 @@ class advisories {
      *
      * @param array $repo one entry from {@see repository::get_repos}
      * @return array advisory records keyed by Composer package name
+     * @throws feed_exception when the feed cannot be fetched or is not an advisory feed
      */
     public static function fetch(array $repo): array {
-        $json = \core\di::get(http::class)->get(
+        $http = \core\di::get(http::class);
+        $json = $http->get(
             $repo['url'] . '/security-advisories.json',
             repository::request_headers($repo)
         );
         if ($json === false) {
-            throw new \moodle_exception('errornorepo', 'tool_camp', '', $repo['url']);
+            $error = $http->last_error();
+            throw new feed_exception('errornorepo', $error['code'], $error['detail'], $repo['url']);
         }
         $decoded = json_decode($json, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            throw new feed_exception('errorbadmetadata', 'notjson');
+        }
         if (!is_array($decoded) || !isset($decoded['advisories']) || !is_array($decoded['advisories'])) {
-            throw new \moodle_exception('errorbadmetadata', 'tool_camp');
+            throw new feed_exception('errorbadmetadata', 'nofeed');
         }
         return $decoded['advisories'];
-    }
-
-    /**
-     * Advisories from every configured repository that affect a plugin
-     * installed on this site.
-     *
-     * Feeds union across repositories (RFC §6.3): a warning should not
-     * depend on which repository a plugin came through, so every feed is
-     * matched against every installed plugin. An unreachable repository is
-     * skipped so one storefront being down cannot suppress another's
-     * warnings.
-     *
-     * Only the pairs {@see match} finds affected are returned. Those that
-     * could not be checked are not.
-     *
-     * The check that stores its results replaces this method in the next
-     * phase of 0.6.0. Until then the scheduled task calls it.
-     *
-     * @return array of ['component', 'release', 'repo', 'advisory' => feed record]
-     */
-    public static function affecting_installed(): array {
-        $installed = self::installed_plugins();
-
-        $matches = [];
-        $seen = [];
-        foreach (repository::get_repos() as $repo) {
-            try {
-                $feed = self::fetch($repo);
-            } catch (\moodle_exception $e) {
-                debugging('tool_camp: advisory feed for repository ' . $repo['name']
-                    . ' unavailable: ' . $e->getMessage(), DEBUG_DEVELOPER);
-                continue;
-            }
-            foreach ($feed as $package => $records) {
-                $component = self::component_from_package((string) $package);
-                if ($component === null || !isset($installed[$component]) || !is_array($records)) {
-                    continue;
-                }
-                foreach ($records as $record) {
-                    $advisory = is_array($record) ? self::normalise((string) $package, $record) : null;
-                    if ($advisory === null) {
-                        continue;
-                    }
-                    // The same advisory served by several repositories
-                    // (e.g. a mirror) is one warning, attributed to the
-                    // highest-priority repository that carries it.
-                    $key = $advisory['id'] . '|' . $component;
-                    if (isset($seen[$key]) || self::match($advisory, $installed[$component]) !== self::AFFECTED) {
-                        continue;
-                    }
-                    $seen[$key] = true;
-                    $matches[] = [
-                        'component' => $component,
-                        'release' => $installed[$component]['release'],
-                        'repo' => $repo['name'],
-                        'advisory' => $record,
-                    ];
-                }
-            }
-        }
-        return $matches;
     }
 
     /**
@@ -143,12 +88,21 @@ class advisories {
      * plugin declares none. The version is $plugin->version as it is on disk,
      * or '' when there is none.
      *
+     * A plugin that is in the database but missing from disk is left out: there
+     * is no code to be affected. One that is on disk and not installed yet is
+     * listed.
+     *
      * @return array component => ['release' => string, 'version' => string]
      */
     public static function installed_plugins(): array {
+        // The second status is what a missing plugin has when it was once part of Moodle.
+        $missing = [\core_plugin_manager::PLUGIN_STATUS_MISSING, \core_plugin_manager::PLUGIN_STATUS_DELETE];
         $installed = [];
         foreach (\core_plugin_manager::instance()->get_plugins() as $plugins) {
             foreach ($plugins as $plugininfo) {
+                if (in_array($plugininfo->get_status(), $missing, true)) {
+                    continue;
+                }
                 $installed[$plugininfo->component] = [
                     'release' => preg_split('/\s+/', trim((string) $plugininfo->release))[0],
                     'version' => (string) $plugininfo->versiondisk,
@@ -173,7 +127,8 @@ class advisories {
      *  - link: as published, not checked to be a web address
      *  - reported: Unix time, 0 when it cannot be read
      *  - range: the affected versions as the advisory wrote them, or in
-     *    Composer's form when the feed has no other, '' when there are none
+     *    Composer's form when the feed has no other, '' when there are none or
+     *    they are longer than 500 characters
      *  - versions: the affected $plugin->version numbers, as strings
      *  - fixedin: the release with the fix, '' when there is none
      *  - revoked: true when the registry withdrew the affected releases
@@ -203,10 +158,14 @@ class advisories {
         }
 
         $camp = is_array($record['camp'] ?? null) ? $record['camp'] : [];
-        $severity = $record['severity'] ?? null;
-        $range = self::text($camp['affected-versions'] ?? null, 500);
+        $severity = \core_text::strtolower(self::text($record['severity'] ?? null, 20));
+        // One character more than is accepted: a range that is cut would be another range.
+        $range = self::text($camp['affected-versions'] ?? null, 501);
         if ($range === '') {
-            $range = self::text($record['affectedVersions'] ?? null, 500);
+            $range = self::text($record['affectedVersions'] ?? null, 501);
+        }
+        if (\core_text::strlen($range) > 500) {
+            $range = '';
         }
         return [
             'id' => $id,
@@ -262,7 +221,8 @@ class advisories {
         if (!is_string($value) && !is_int($value) && !is_float($value)) {
             return '';
         }
-        return \core_text::substr(trim((string) $value), 0, $length);
+        // PostgreSQL cannot store a null character.
+        return \core_text::substr(trim(str_replace("\0", '', (string) $value)), 0, $length);
     }
 
     /**
@@ -295,30 +255,6 @@ class advisories {
             }
         }
         return $numbers;
-    }
-
-    /**
-     * Release strings of every installed plugin, keyed by component.
-     *
-     * The registry's release ledger records versions from $plugin->release,
-     * so that is the value advisories constrain against. Only the first
-     * whitespace-separated token is kept — the common Moodle convention
-     * "1.1.0 (Build: 2025070116)" must match a "<=1.1.0" constraint, and
-     * the registry's Composer projection applies the same split.
-     *
-     * @return array component => release
-     */
-    public static function installed_releases(): array {
-        $releases = [];
-        foreach (\core_plugin_manager::instance()->get_plugins() as $plugins) {
-            foreach ($plugins as $plugininfo) {
-                $release = explode(' ', trim((string) $plugininfo->release))[0];
-                if ($release !== '') {
-                    $releases[$plugininfo->component] = $release;
-                }
-            }
-        }
-        return $releases;
     }
 
     /**

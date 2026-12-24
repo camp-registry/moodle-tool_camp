@@ -73,4 +73,16 @@ if ($hassiteconfig) {
         0,
         DAYSECS
     ));
+
+    $staledays = [];
+    foreach ([1, 2, 3, 7, 14, 30] as $days) {
+        $staledays[$days] = get_string('numdays', '', $days);
+    }
+    $settings->add(new admin_setting_configselect(
+        'tool_camp/staledays',
+        get_string('staledays', 'tool_camp'),
+        get_string('staledays_desc', 'tool_camp'),
+        3,
+        $staledays
+    ));
 }

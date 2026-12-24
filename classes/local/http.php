@@ -40,6 +40,9 @@ class http {
     /** @var int number of redirects that are followed */
     protected const MAXREDIRS = 5;
 
+    /** @var array why the last request failed, see {@see last_error} */
+    protected array $lasterror = ['code' => '', 'detail' => ''];
+
     /**
      * Fetch a URL and return the body of the response.
      *
@@ -66,8 +69,9 @@ class http {
         global $CFG;
 
         if (!$this->is_http_url($url)) {
-            return false;
+            return $this->fail('blocked');
         }
+        $this->lasterror = ['code' => '', 'detail' => ''];
         $handle = fopen($tofile, 'w');
         if (!$handle) {
             return false;
@@ -76,6 +80,37 @@ class http {
         fclose($handle);
         @chmod($tofile, $CFG->filepermissions);
         return $content !== false;
+    }
+
+    /**
+     * Why the last request of this object failed.
+     *
+     * The code is one of:
+     *  - 'curl': a cURL error, the detail is "<errno>: <message>"
+     *  - 'status': any HTTP status but 200, the detail is the status code
+     *  - 'blocked': there was no response and no cURL error, which is what the
+     *    site's cURL security settings leave when they refuse an address, or
+     *    the address is not an http or https one; there is no detail
+     *
+     * Both values are '' after a success, and after a download() that made no
+     * request because its file could not be opened.
+     *
+     * @return array of 'code' and 'detail'
+     */
+    public function last_error(): array {
+        return $this->lasterror;
+    }
+
+    /**
+     * Record why a request failed.
+     *
+     * @param string $code see {@see last_error}
+     * @param string $detail
+     * @return false
+     */
+    protected function fail(string $code, string $detail = ''): false {
+        $this->lasterror = ['code' => $code, 'detail' => $detail];
+        return false;
     }
 
     /**
@@ -128,7 +163,7 @@ class http {
      */
     protected function request(string $url, ?array $headers, array $options = []): string|false {
         if (!$this->is_http_url($url)) {
-            return false;
+            return $this->fail('blocked');
         }
 
         $curl = $this->new_curl();
@@ -148,7 +183,8 @@ class http {
         $errno = $curl->get_errno();
         if ($errno) {
             debugging("cURL request for \"$url\" failed with: $content ($errno)", DEBUG_ALL);
-            return false;
+            $message = trim(preg_replace('/[\x00-\x20\x7F]+/', ' ', fix_utf8((string) $content)));
+            return $this->fail('curl', $errno . ': ' . \core_text::substr($message, 0, 200));
         }
 
         // There is no status when the site's cURL security settings refused the URL.
@@ -156,8 +192,9 @@ class http {
         if ($status != 200) {
             $reason = $status ? $this->last_status_line($curl->get_raw_response()) : 'Unknown cURL error';
             debugging("cURL request for \"$url\" failed, HTTP response code: $reason", DEBUG_ALL);
-            return false;
+            return $status ? $this->fail('status', (string) (int) $status) : $this->fail('blocked');
         }
+        $this->lasterror = ['code' => '', 'detail' => ''];
         return (string) $content;
     }
 

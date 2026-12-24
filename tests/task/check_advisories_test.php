@@ -16,15 +16,12 @@
 
 namespace tool_camp\task;
 
-use tool_camp\local\advisories;
+use tool_camp\local\advisory_store;
 use tool_camp\tests\fixture_registry;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(check_advisories::class)]
 /**
- * Tests for the scheduled advisory check and the email it sends.
- *
- * The emails go through the real email_to_user() and are read back from the
- * MIME message it produces.
+ * Tests for the scheduled task: what it prints, and when it fails.
  *
  * @package    tool_camp
  * @category   test
@@ -34,285 +31,195 @@ use tool_camp\tests\fixture_registry;
  * @covers \tool_camp\task\check_advisories
  */
 final class check_advisories_test extends \advanced_testcase {
+    /** @var string line about a feed that was read */
+    protected const FETCHED = 'tool_camp: repository "example" (https://registry.example): fetched, 7 advisories.';
+
     /**
-     * Both parts of the email are complete, and the subject counts plugins.
+     * A complete check prints what it did and does not fail, with new advisories and without.
      */
-    public function test_email_is_complete(): void {
+    public function test_complete(): void {
         $this->resetAfterTest();
         fixture_registry::install();
 
-        $messages = $this->run_task();
+        [$lines, $exception, $emails] = $this->run_task();
+        $this->assertNull($exception);
+        $this->assertSame([
+            self::FETCHED,
+            'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 3 new.',
+            'tool_camp: notices accepted for 3 of 3.',
+        ], $lines);
+        $this->assertCount(1, $emails);
 
-        $this->assertCount(1, $messages);
-        $parts = $this->decode_parts($messages[0]);
-        $text = $this->unwrap($parts['text/plain']);
-        $html = $this->unwrap($parts['text/html']);
-        $release = advisories::installed_releases()['tool_camp'];
-        $intro = get_string('advisoryemailintro', 'tool_camp');
-        $outro = get_string('advisoryemailoutro', 'tool_camp');
-
-        $this->assertStringStartsWith($intro, $text);
-        $this->assertStringEndsWith($outro, $text);
-        $this->assertStringStartsWith($intro, $this->unwrap(strip_tags($html)));
-        $this->assertStringEndsWith($outro, $this->unwrap(strip_tags($html)));
-
-        $feed = array_slice(fixture_registry::advisories()['fernhollow/moodle-tool_camp'], 0, 3);
-        foreach ($feed as $advisory) {
-            foreach (['advisoryId', 'title', 'link'] as $field) {
-                $this->assertStringContainsString($advisory[$field], $text);
-                $this->assertStringContainsString($advisory[$field], $html);
-            }
-            $this->assertStringContainsString('affects ' . $advisory['affectedVersions'] . ')', $text);
-            $this->assertStringContainsString('affects ' . htmlspecialchars($advisory['affectedVersions']) . ')', $html);
-        }
-        $this->assertSame(3, substr_count($text, 'tool_camp ' . $release));
-        $this->assertSame(3, substr_count($html, 'tool_camp ' . $release));
-        $this->assertStringContainsString('<99.0.0', $text);
-        $this->assertStringNotContainsString('<99', $html);
-        $this->assertSame(array_column($feed, 'link'), $this->links($html));
-
-        $this->assertStringContainsString('affect 1 installed plugin(s)', $messages[0]->subject);
+        [$lines, $exception, $emails] = $this->run_task();
+        $this->assertNull($exception);
+        $this->assertSame([
+            self::FETCHED,
+            'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 0 new.',
+        ], $lines);
+        $this->assertCount(0, $emails);
     }
 
     /**
-     * An administrator who prefers plain text gets the complete text.
+     * The summary is printed when there is no open advisory.
      */
-    public function test_email_plain_text_only(): void {
-        global $DB;
-        $this->resetAfterTest();
-        fixture_registry::install();
-        $DB->set_field('user', 'mailformat', 0, ['id' => get_admin()->id]);
-
-        $messages = $this->run_task();
-
-        $this->assertCount(1, $messages);
-        $parts = $this->decode_parts($messages[0]);
-        $this->assertSame(['text/plain'], array_keys($parts));
-        $text = $this->unwrap($parts['text/plain']);
-        $this->assertSame(2, substr_count($text, '<99.0.0'));
-        $this->assertStringEndsWith(get_string('advisoryemailoutro', 'tool_camp'), $text);
-    }
-
-    /**
-     * Four advisories for two plugins are two plugins in the subject.
-     */
-    public function test_subject_counts_plugins(): void {
-        $this->resetAfterTest();
-        $matches = [];
-        foreach (['local_pebblecount', 'mod_lanternquiz', 'local_pebblecount', 'local_pebblecount'] as $i => $component) {
-            $matches[] = [
-                'component' => $component,
-                'release' => '1.0.0',
-                'repo' => fixture_registry::NAME,
-                'advisory' => [
-                    'advisoryId' => 'EXAMPLE-2026-010' . $i,
-                    'affectedVersions' => '<1.1.0',
-                    'link' => 'https://registry.example/advisories/EXAMPLE-2026-010' . $i . '.html',
-                    'severity' => 'high',
-                    'title' => 'Hand-made advisory',
-                ],
-            ];
-        }
-
-        $sink = $this->redirectEmails();
-        ob_start();
-        $sent = (new \ReflectionMethod(check_advisories::class, 'notify_admins'))->invoke(new check_advisories(), $matches);
-        ob_end_clean();
-
-        $this->assertTrue($sent);
-        $messages = $sink->get_messages();
-        $this->assertCount(1, $messages);
-        $this->assertStringContainsString('affect 2 installed plugin(s)', $messages[0]->subject);
-        $text = $this->unwrap($this->decode_parts($messages[0])['text/plain']);
-        foreach ($matches as $match) {
-            $this->assertStringContainsString($match['advisory']['link'], $text);
-        }
-    }
-
-    /**
-     * Nothing in an advisory becomes markup, and all of it can be read in both parts.
-     */
-    public function test_hostile_advisory(): void {
+    public function test_nothing_open(): void {
         $this->resetAfterTest();
         $registry = fixture_registry::install();
-        $script = [
-            'advisoryId' => 'EXAMPLE-<b>1</b>',
-            'affectedVersions' => '<99.0.0 & <i>x</i>',
-            'link' => 'javascript:alert("link")',
-            'severity' => '<u>high</u>',
-            'title' => '<script>alert("title")</script> &lt;img&gt; &#60;hr&#62;' . "\n\nSecond line {{body}}",
-        ];
-        $quote = [
-            'advisoryId' => 'EXAMPLE-2',
-            'affectedVersions' => '<99.0.0',
-            'link' => 'https://registry.example/?a=1&b=2"onclick="alert(1)',
-            'severity' => 'low',
-            'title' => '</p><a href="https://evil.example">Click</a>',
-        ];
-        $registry->set_json(
-            fixture_registry::URL . '/security-advisories.json',
-            ['advisories' => ['fernhollow/moodle-tool_camp' => [$script, $quote]]]
-        );
+        $registry->set_json(fixture_registry::URL . '/security-advisories.json', ['advisories' => []]);
 
-        $messages = $this->run_task();
-
-        $this->assertCount(1, $messages);
-        $parts = $this->decode_parts($messages[0]);
-
-        $this->assertStringNotContainsString('<script', $parts['text/html']);
-
-        // The only elements are the ones the plugin writes, and the only link is the https one.
-        $document = $this->parse($parts['text/html']);
-        $elements = [];
-        foreach ($document->getElementsByTagName('body')->item(0)->getElementsByTagName('*') as $element) {
-            $elements[$element->nodeName] = true;
-            foreach ($element->attributes as $attribute) {
-                $this->assertSame('a href', $element->nodeName . ' ' . $attribute->nodeName);
-            }
-        }
-        $this->assertEqualsCanonicalizing(['p', 'a'], array_keys($elements));
-        $this->assertSame([$quote['link']], $this->links($parts['text/html']));
-
-        // A reader sees the values as they were published, in either part.
-        $read = [
-            'text' => $this->unwrap($parts['text/plain']),
-            'html' => $this->unwrap($document->textContent),
-        ];
-        foreach ($read as $content) {
-            foreach ([$script, $quote] as $advisory) {
-                $advisory['severity'] = strtoupper($advisory['severity']);
-                foreach ($advisory as $value) {
-                    $this->assertStringContainsString($this->unwrap($value), $content);
-                }
-            }
-            $this->assertStringEndsWith(get_string('advisoryemailoutro', 'tool_camp'), $content);
-        }
-
-        // A line break in a value does not start a new paragraph.
-        $this->assertDoesNotMatchRegularExpression('/\n\s*\n\s*Second line/', $parts['text/plain']);
+        [$lines, $exception] = $this->run_task();
+        $this->assertNull($exception);
+        $this->assertSame([
+            'tool_camp: repository "example" (https://registry.example): fetched, 0 advisories.',
+            'tool_camp: 0 advisories affect installed plugins, 0 could not be checked, 0 new.',
+        ], $lines);
     }
 
     /**
-     * Advisories are emailed once.
+     * Without a repository the task says so, requests nothing and does not fail.
      */
-    public function test_second_run_sends_nothing(): void {
+    public function test_no_repository(): void {
         $this->resetAfterTest();
-        fixture_registry::install();
+        $registry = fixture_registry::install();
+        set_config('repos', "# nothing\n", 'tool_camp');
 
-        $this->assertCount(1, $this->run_task());
-        $this->assertCount(0, $this->run_task());
+        [$lines, $exception, $emails] = $this->run_task();
+        $this->assertNull($exception);
+        $this->assertSame(['tool_camp: the advisory check did not run: no repository is configured.'], $lines);
+        $this->assertCount(0, $emails);
+        $this->assertSame([], $registry->get_requests());
     }
 
     /**
-     * When no email could be sent, the advisories are not remembered and the next run tries again.
-     */
-    public function test_failed_email_is_retried(): void {
-        global $DB;
-        $this->resetAfterTest();
-        fixture_registry::install();
-        $admin = get_admin();
-        $DB->set_field('user', 'email', 'not an address', ['id' => $admin->id]);
-
-        $this->assertCount(0, $this->run_task());
-        $this->assertDebuggingCalled();
-        $this->assertFalse(get_config('tool_camp', 'notifiedadvisories'));
-
-        $DB->set_field('user', 'email', $admin->email, ['id' => $admin->id]);
-        $this->assertCount(1, $this->run_task());
-        $this->assertCount(3, json_decode(get_config('tool_camp', 'notifiedadvisories'), true));
-    }
-
-    /**
-     * Run the task and return the emails it sent.
+     * A feed that cannot be read fails the task after its reason was printed.
      *
-     * @return array messages from the email sink
+     * @dataProvider failing_feed_provider
+     * @param string $body
+     * @param int $status HTTP status, 0 for a cURL error
+     * @param string $printed
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('failing_feed_provider')]
+    public function test_failing_feed(string $body, int $status, string $printed): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $url = fixture_registry::URL . '/security-advisories.json';
+        if ($status === 0) {
+            $registry->set_curl_error($url);
+        } else {
+            $registry->set_response($url, $body, $status);
+        }
+
+        [$lines, $exception] = $this->run_task();
+        $this->assertDebuggingCalledCount($status === 200 ? 0 : 1);
+        $this->assertSame([
+            'tool_camp: repository "example" (https://registry.example): FAILED, ' . $printed . '.',
+            'tool_camp: 0 advisories affect installed plugins, 0 could not be checked, 0 new.',
+        ], $lines);
+        $this->assertInstanceOf(\moodle_exception::class, $exception);
+        $this->assertStringContainsString(get_string('checkincomplete', 'tool_camp', '1 of 1'), $exception->getMessage());
+        $this->assertSame(0, advisory_store::last_complete());
+    }
+
+    /**
+     * Feeds that cannot be read.
+     *
+     * @return array
+     */
+    public static function failing_feed_provider(): array {
+        return [
+            'Unreachable' => ['', 0, 'cURL error 7: Could not connect'],
+            'Not found' => ['', 404, 'HTTP status 404'],
+            'Not JSON' => ['<html></html>', 200, 'the response is not JSON'],
+            'No advisories' => ['{"packages": {}}', 200, 'the response is JSON but has no list of advisories'],
+        ];
+    }
+
+    /**
+     * With one of two repositories down, the advisories of the other are notified before the task fails.
+     */
+    public function test_one_of_two_repositories_down(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $registry->add_repository('second', 'https://second.example');
+        $registry->set_response(fixture_registry::URL . '/security-advisories.json', '', 503);
+
+        [$lines, $exception, $emails] = $this->run_task();
+        $this->assertDebuggingCalledCount(1);
+        $this->assertSame([
+            'tool_camp: repository "example" (https://registry.example): FAILED, HTTP status 503.',
+            'tool_camp: repository "second" (https://second.example): fetched, 7 advisories.',
+            'tool_camp: 3 advisories affect installed plugins, 0 could not be checked, 3 new.',
+            'tool_camp: notices accepted for 3 of 3.',
+        ], $lines);
+        $this->assertCount(1, $emails);
+        $this->assertStringContainsString(get_string('checkincomplete', 'tool_camp', '1 of 2'), $exception->getMessage());
+    }
+
+    /**
+     * Each plugin that could not be checked has a line, with its version when it has no release.
+     */
+    public function test_unchecked(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $registry->set_json(fixture_registry::URL . '/security-advisories.json', ['advisories' => [
+            'fernhollow/moodle-tool_camp' => [['advisoryId' => "EXAMPLE\n\e[31m-1", 'affectedVersions' => '<99.0.0']],
+        ]]);
+        $plugininfo = \core_plugin_manager::instance()->get_plugin_info('tool_camp');
+        $plugininfo->versiondisk = 2026010100;
+
+        foreach (['' => '2026010100', 'Release' => 'Release'] as $release => $printed) {
+            $plugininfo->release = $release ?: null;
+            [$lines, $exception, $emails] = $this->run_task();
+            $this->assertNull($exception);
+            $this->assertSame([
+                'tool_camp: repository "example" (https://registry.example): fetched, 1 advisories.',
+                'tool_camp: 0 advisories affect installed plugins, 1 could not be checked, 1 new.',
+                'tool_camp: could not be checked: tool_camp ' . $printed . ' (EXAMPLE [31m-1).',
+                'tool_camp: notices accepted for 0 of 1.',
+            ], $lines);
+            $this->assertCount(0, $emails);
+        }
+    }
+
+    /**
+     * The task says when it told administrators that the site is not being checked.
+     */
+    public function test_stale(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $registry->set_response(fixture_registry::URL . '/security-advisories.json', 'x');
+        set_config('checkssince', time() - 4 * DAYSECS, 'tool_camp');
+        $line = 'tool_camp: administrators were told that advisories are not being checked.';
+
+        [$lines, $exception, $emails] = $this->run_task();
+        $this->assertSame($line, end($lines));
+        $this->assertCount(1, $emails);
+        $this->assertNotNull($exception);
+
+        [$lines, $exception, $emails] = $this->run_task();
+        $this->assertNotContains($line, $lines);
+        $this->assertCount(0, $emails);
+        $this->assertNotNull($exception);
+    }
+
+    /**
+     * Run the task.
+     *
+     * @return array [lines it printed, exception it threw or null, emails it sent]
      */
     protected function run_task(): array {
         $sink = $this->redirectEmails();
+        $exception = null;
         ob_start();
         try {
             (new check_advisories())->execute();
+        } catch (\moodle_exception $e) {
+            $exception = $e;
         } finally {
-            ob_end_clean();
+            $output = ob_get_clean();
         }
-        $messages = $sink->get_messages();
+        $emails = $sink->get_messages();
         $sink->close();
-        return $messages;
-    }
-
-    /**
-     * The decoded parts of an email.
-     *
-     * @param \stdClass $message from the email sink
-     * @return array content type => content
-     */
-    protected function decode_parts(\stdClass $message): array {
-        if (!preg_match('/^Content-Type: multipart\/alternative;\s*boundary="?([^"\s]+)"?/mi', $message->header, $m)) {
-            return $this->decode_part($message->header, $message->body);
-        }
-        $parts = [];
-        // The first piece is the preamble, the last one what follows the closing boundary.
-        foreach (array_slice(explode('--' . $m[1], $message->body), 1, -1) as $part) {
-            [$header, $body] = preg_split('/\r?\n\r?\n/', ltrim($part), 2);
-            $parts += $this->decode_part($header, $body);
-        }
-        return $parts;
-    }
-
-    /**
-     * Decode one MIME part.
-     *
-     * @param string $header
-     * @param string $body
-     * @return array content type => content
-     */
-    protected function decode_part(string $header, string $body): array {
-        $this->assertSame(1, preg_match('/^Content-Type: ([^;\s]+)/mi', $header, $type));
-        $encoding = preg_match('/^Content-Transfer-Encoding: (\S+)/mi', $header, $m) ? strtolower($m[1]) : '7bit';
-        $body = match ($encoding) {
-            'quoted-printable' => quoted_printable_decode($body),
-            'base64' => base64_decode($body),
-            '7bit', '8bit' => $body,
-        };
-        return [$type[1] => trim(str_replace("\r\n", "\n", $body))];
-    }
-
-    /**
-     * Undo word wrapping: every run of white space becomes one space.
-     *
-     * @param string $content
-     * @return string
-     */
-    protected function unwrap(string $content): string {
-        return trim(preg_replace('/\s+/', ' ', $content));
-    }
-
-    /**
-     * Parse an HTML part.
-     *
-     * @param string $html
-     * @return \DOMDocument
-     */
-    protected function parse(string $html): \DOMDocument {
-        $document = new \DOMDocument();
-        $previous = libxml_use_internal_errors(true);
-        $document->loadHTML('<html><head><meta charset="utf-8"></head><body>' . $html . '</body></html>');
-        libxml_clear_errors();
-        libxml_use_internal_errors($previous);
-        return $document;
-    }
-
-    /**
-     * The addresses an HTML part links to.
-     *
-     * @param string $html
-     * @return array
-     */
-    protected function links(string $html): array {
-        $links = [];
-        foreach ($this->parse($html)->getElementsByTagName('a') as $link) {
-            $links[] = $link->getAttribute('href');
-        }
-        return $links;
+        return [explode("\n", trim($output)), $exception, $emails];
     }
 }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="admin/tool/camp/db" VERSION="20261224" COMMENT="XMLDB file for Moodle admin/tool/camp"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="tool_camp_advisory" COMMENT="The advisories of the configured repositories, one row per advisory and component, and what this site knows about each">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="advisoryid" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Id of the advisory, or its title when it has no id"/>
+        <FIELD NAME="component" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Component the advisory names"/>
+        <FIELD NAME="repo" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Name of the repository line the record was last read from; for display"/>
+        <FIELD NAME="reportedat" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When the advisory was reported, 0 when unknown"/>
+        <FIELD NAME="record" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="The normalised record as JSON, null when no feed has filled it yet"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="Result of the last check: affected, unchecked or notaffected"/>
+        <FIELD NAME="timefirstseen" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When a check first found the pair affected or unchecked, 0 when it is neither or the time was not recorded"/>
+        <FIELD NAME="timenotified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="When a notice for the current status was accepted, 0 when none was"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="advisoryid-component" UNIQUE="true" FIELDS="advisoryid, component"/>
+        <INDEX NAME="reportedat" UNIQUE="false" FIELDS="reportedat"/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>

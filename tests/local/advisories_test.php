@@ -150,6 +150,7 @@ final class advisories_test extends \advanced_testcase {
             'No camp object, in the range' => [advisories::AFFECTED, '0.9.0', '1', '<1.0.0', null],
             'No range' => [advisories::UNCHECKED, '1.0.0', '2026010100', '', null],
             'No range and an empty camp object' => [advisories::UNCHECKED, '1.0.0', '2026010100', '', []],
+            'Range too long' => [advisories::UNCHECKED, '0.9.0', '1', '<1.0.0,<' . str_repeat('1', 500), null],
             'r9 before r10' => [advisories::AFFECTED, 'v5.3-r9', '1', '<v5.3-patch10', $r10],
             'r10 before r10' => [advisories::NOT_AFFECTED, 'v5.3-r10', '1', '<v5.3-patch10', $r10],
         ];
@@ -315,6 +316,7 @@ final class advisories_test extends \advanced_testcase {
             'Unknown severity' => [['severity' => 'catastrophic'], 'severity', 'unknown'],
             'Severity null' => [['severity' => null], 'severity', 'unknown'],
             'Known severity' => [['severity' => 'critical'], 'severity', 'critical'],
+            'Severity with a capital' => [['severity' => 'High'], 'severity', 'high'],
             'Unknown kind' => [['camp' => ['kind' => 'other']], 'kind', 'security'],
             'Date unreadable' => [['reportedAt' => 'not a date'], 'reported', 0],
             'Date in words' => [['reportedAt' => 'tomorrow'], 'reported', 0],
@@ -334,7 +336,14 @@ final class advisories_test extends \advanced_testcase {
             'Long title' => [['title' => str_repeat('é', 600)], 'title', str_repeat('é', 500)],
             'Long id' => [['advisoryId' => str_repeat('x', 200)], 'id', str_repeat('x', 100)],
             'Long link' => [['link' => str_repeat('x', 2000)], 'link', str_repeat('x', 1000)],
-            'Long range' => [['camp' => ['affected-versions' => str_repeat('1', 600)]], 'range', str_repeat('1', 500)],
+            'Longest range' => [['camp' => ['affected-versions' => str_repeat('1', 500)]], 'range', str_repeat('1', 500)],
+            'Range too long' => [['camp' => ['affected-versions' => str_repeat('1', 501)]], 'range', ''],
+            'Composer range too long' => [
+                ['camp' => ['affected-versions' => null], 'affectedVersions' => str_repeat('1', 501)],
+                'range',
+                '',
+            ],
+            'Null character' => [['title' => "a\0b"], 'title', 'ab'],
             'Long fixed version' => [['camp' => ['fixed-in' => str_repeat('1', 200)]], 'fixedin', str_repeat('1', 100)],
         ];
     }
@@ -397,141 +406,77 @@ final class advisories_test extends \advanced_testcase {
 
         $plugininfo->release = null;
         $plugininfo->versiondisk = null;
+        $plugininfo->versiondb = null;
         $this->assertSame(['release' => '', 'version' => ''], advisories::installed_plugins()['tool_camp']);
     }
 
     /**
-     * Only the first word of a release string is kept, and a plugin without one is left out.
+     * A plugin that is missing from disk is left out, and one that is not in the database yet is listed.
      */
-    public function test_installed_releases(): void {
+    public function test_installed_plugins_missing_from_disk(): void {
         $this->resetAfterTest();
         $plugininfo = \core_plugin_manager::instance()->get_plugin_info('tool_camp');
-        $this->assertSame($plugininfo->release, advisories::installed_releases()['tool_camp']);
 
-        $plugininfo->release = ' 1.1.0 (Build: 2025070116)';
-        $this->assertSame('1.1.0', advisories::installed_releases()['tool_camp']);
+        $versiondisk = $plugininfo->versiondisk;
+        $plugininfo->versiondisk = null;
+        $this->assertSame(\core_plugin_manager::PLUGIN_STATUS_MISSING, $plugininfo->get_status());
+        $this->assertArrayNotHasKey('tool_camp', advisories::installed_plugins());
 
-        $plugininfo->release = null;
-        $this->assertArrayNotHasKey('tool_camp', advisories::installed_releases());
+        $plugininfo->versiondisk = $versiondisk;
+        $plugininfo->versiondb = null;
+        $this->assertSame(\core_plugin_manager::PLUGIN_STATUS_NEW, $plugininfo->get_status());
+        $this->assertSame((string) $versiondisk, advisories::installed_plugins()['tool_camp']['version']);
     }
 
     /**
-     * The advisories for an installed plugin whose range includes its release are returned.
+     * What a feed that cannot be used is refused with.
+     *
+     * @dataProvider fetch_failure_provider
+     * @param string $body
+     * @param int $status HTTP status, 0 for a cURL error
+     * @param string $reason
+     * @param string $detail
      */
-    public function test_affecting_installed(): void {
-        $this->resetAfterTest();
-        fixture_registry::install();
-
-        $matches = advisories::affecting_installed();
-
-        $this->assertSame(
-            ['EXAMPLE-2026-0001', 'EXAMPLE-2026-0002', 'EXAMPLE-2026-0003'],
-            array_column(array_column($matches, 'advisory'), 'advisoryId')
-        );
-        foreach ($matches as $match) {
-            $this->assertSame('tool_camp', $match['component']);
-            $this->assertSame(advisories::installed_releases()['tool_camp'], $match['release']);
-            $this->assertSame(fixture_registry::NAME, $match['repo']);
-        }
-    }
-
-    /**
-     * A plugin with an "-rN" release, and one without a release, are found through the camp object.
-     */
-    public function test_affecting_installed_camp_object(): void {
+    #[\PHPUnit\Framework\Attributes\DataProvider('fetch_failure_provider')]
+    public function test_fetch_failure(string $body, int $status, string $reason, string $detail): void {
         $this->resetAfterTest();
         $registry = fixture_registry::install();
-        $record = fixture_registry::advisories()['fernhollow/moodle-mod_lanternquiz'][0];
-        $registry->set_json(
-            fixture_registry::URL . '/security-advisories.json',
-            ['advisories' => ['fernhollow/moodle-tool_camp' => [$record]]]
-        );
-        $plugininfo = \core_plugin_manager::instance()->get_plugin_info('tool_camp');
-        $expected = [
-            'component' => 'tool_camp',
-            'release' => 'v5.3-r1',
-            'repo' => fixture_registry::NAME,
-            'advisory' => $record,
+        $url = fixture_registry::URL . '/security-advisories.json';
+        if ($status === 0) {
+            $registry->set_curl_error($url, 6, $body);
+        } else {
+            $registry->set_response($url, $body, $status);
+        }
+
+        try {
+            advisories::fetch(repository::get_repos()[fixture_registry::NAME]);
+            $this->fail('The feed was not refused.');
+        } catch (feed_exception $e) {
+            $this->assertSame($reason, $e->reason);
+            $this->assertSame($detail, $e->detail);
+            $message = $status === 200
+                ? get_string('errorbadmetadata', 'tool_camp')
+                : get_string('errornorepo', 'tool_camp', fixture_registry::URL);
+            $this->assertStringContainsString($message, $e->getMessage());
+            $this->assertStringNotContainsString('[[', feed_exception::describe($e->reason, $e->detail));
+        }
+        $this->assertDebuggingCalledCount($status === 200 ? 0 : 1);
+    }
+
+    /**
+     * Responses that are not an advisory feed.
+     *
+     * @return array
+     */
+    public static function fetch_failure_provider(): array {
+        return [
+            'Host not found' => ['Could not resolve host', 0, 'curl', '6: Could not resolve host'],
+            'Not found' => ['', 404, 'status', '404'],
+            'Page' => ['<html></html>', 200, 'notjson', ''],
+            'Empty' => ['', 200, 'notjson', ''],
+            'Another document' => ['{"packages": {}}', 200, 'nofeed', ''],
+            'Advisories is text' => ['{"advisories": "none"}', 200, 'nofeed', ''],
+            'Null' => ['null', 200, 'nofeed', ''],
         ];
-
-        $plugininfo->release = 'v5.3-r1';
-        $this->assertSame([$expected], advisories::affecting_installed());
-
-        $plugininfo->release = 'v5.3-r2';
-        $this->assertSame([], advisories::affecting_installed());
-
-        $plugininfo->release = null;
-        $this->assertSame([], advisories::affecting_installed());
-
-        $plugininfo->versiondisk = $record['camp']['affected-moodle-versions'][0];
-        $this->assertSame([array_merge($expected, ['release' => ''])], advisories::affecting_installed());
-    }
-
-    /**
-     * Entries of a feed that are not records are passed over.
-     */
-    public function test_affecting_installed_malformed_records(): void {
-        $this->resetAfterTest();
-        $registry = fixture_registry::install();
-        $record = fixture_registry::advisories()['fernhollow/moodle-tool_camp'][0];
-        $registry->set_json(fixture_registry::URL . '/security-advisories.json', ['advisories' => [
-            7 => [$record],
-            'fernhollow/moodle-tool_camp' => ['text', null, 7, [], $record],
-            'other/moodle-tool_camp' => 'text',
-        ]]);
-
-        $this->assertSame([$record], array_column(advisories::affecting_installed(), 'advisory'));
-    }
-
-    /**
-     * An advisory that two repositories publish is returned once, and one that only the second has is added.
-     */
-    public function test_affecting_installed_two_repositories(): void {
-        $this->resetAfterTest();
-        $registry = fixture_registry::install();
-        $feed = fixture_registry::advisories();
-        $extra = $feed['fernhollow/moodle-tool_camp'][0];
-        $extra['advisoryId'] = 'EXAMPLE-2026-0099';
-        $feed['fernhollow/moodle-tool_camp'][] = $extra;
-        $registry->add_repository('second', 'https://second.example', '', [], $feed);
-
-        $found = [];
-        foreach (advisories::affecting_installed() as $match) {
-            $found[$match['advisory']['advisoryId']] = $match['repo'];
-        }
-        $this->assertSame([
-            'EXAMPLE-2026-0001' => fixture_registry::NAME,
-            'EXAMPLE-2026-0002' => fixture_registry::NAME,
-            'EXAMPLE-2026-0003' => fixture_registry::NAME,
-            'EXAMPLE-2026-0099' => 'second',
-        ], $found);
-    }
-
-    /**
-     * A repository that is down does not hide the advisories of another.
-     */
-    public function test_affecting_installed_unavailable_repository(): void {
-        $this->resetAfterTest();
-        $registry = fixture_registry::install();
-        $registry->add_repository('second', 'https://second.example');
-        $registry->set_response(fixture_registry::URL . '/security-advisories.json', '', 503);
-
-        $matches = advisories::affecting_installed();
-
-        $this->assertSame(['second', 'second', 'second'], array_column($matches, 'repo'));
-        $this->assertDebuggingCalledCount(2);
-    }
-
-    /**
-     * A feed that is not an advisory feed is refused.
-     */
-    public function test_fetch_malformed(): void {
-        $this->resetAfterTest();
-        $registry = fixture_registry::install();
-        $registry->set_json(fixture_registry::URL . '/security-advisories.json', ['packages' => []]);
-
-        $this->expectException(\moodle_exception::class);
-        $this->expectExceptionMessage(get_string('errorbadmetadata', 'tool_camp'));
-        advisories::fetch(repository::get_repos()[fixture_registry::NAME]);
     }
 }
