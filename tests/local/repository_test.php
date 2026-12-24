@@ -123,18 +123,45 @@ final class repository_test extends \advanced_testcase {
     }
 
     /**
-     * A plain http address is accepted in developer debug mode only.
+     * A plain http address is accepted only on a site that is set to developer debugging.
+     *
+     * Moodle raises the level in force for the run of a scheduled task that failed last time.
+     * That does not bring the line into use.
      */
     public function test_get_repos_plain_http(): void {
         global $CFG;
         $this->resetAfterTest();
         set_config('repos', 'local|http://registry.example', 'tool_camp');
 
+        // PHPUnit sets developer debugging the way a config.php does.
         $this->assertSame(['local'], array_keys(repository::get_repos()));
 
-        $CFG->debug = DEBUG_NORMAL;
-        $CFG->debugdeveloper = false;
+        $CFG->config_php_settings['debug'] = DEBUG_NORMAL;
+        $this->assertTrue(debugging('', DEBUG_DEVELOPER));
         $this->assertSame([], repository::get_repos());
+        $this->assertDebuggingCalled('tool_camp: ignoring non-https repository line: local|http://registry.example');
+
+        unset($CFG->config_php_settings['debug']);
+        set_config('debug', DEBUG_NORMAL);
+        $this->assertSame([], repository::get_repos());
+        $this->resetDebugging();
+        set_config('debug', DEBUG_DEVELOPER);
+        $this->assertSame(['local'], array_keys(repository::get_repos()));
+    }
+
+    /**
+     * The debugging note about a line that is ignored has neither its access token nor a password in its address.
+     */
+    public function test_get_repos_note_without_secrets(): void {
+        $this->resetAfterTest();
+        set_config('repos', "my repo|https://user:pass@registry.example|token=s3cret|mintier=3\n"
+            . 'files|ftp://registry.example|TOKEN=s3cret', 'tool_camp');
+
+        $this->assertSame([], repository::get_repos());
+        $this->assertDebuggingCalledCount(2, [
+            'tool_camp: ignoring malformed repository line: my repo|https://registry.example|token=(not shown)|mintier=3',
+            'tool_camp: ignoring non-https repository line: files|ftp://registry.example|token=(not shown)',
+        ]);
     }
 
     /**

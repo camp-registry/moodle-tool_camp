@@ -103,6 +103,18 @@ class http {
     }
 
     /**
+     * Text without the user name and password that an address in it can contain.
+     *
+     * For what is shown or logged: the task output, the advisories page, a debugging note.
+     *
+     * @param string $text an address, or text with addresses in it
+     * @return string
+     */
+    public static function without_credentials(string $text): string {
+        return preg_replace('~(https?://)[^/?#|\s]*@~i', '$1', $text);
+    }
+
+    /**
      * Record why a request failed.
      *
      * @param string $code see {@see last_error}
@@ -183,7 +195,7 @@ class http {
 
         $errno = $curl->get_errno();
         if ($errno) {
-            debugging("cURL request for \"$url\" failed with: $content ($errno)", DEBUG_ALL);
+            debugging('cURL request for "' . self::without_credentials($url) . "\" failed with: $content ($errno)", DEBUG_ALL);
             $message = trim(preg_replace('/[\x00-\x20\x7F]+/', ' ', fix_utf8((string) $content)));
             return $this->fail('curl', $errno . ': ' . \core_text::substr($message, 0, 200));
         }
@@ -192,7 +204,7 @@ class http {
         $status = $curl->get_info()['http_code'] ?? 0;
         if ($status != 200) {
             $reason = $status ? $this->last_status_line($curl->get_raw_response()) : 'Unknown cURL error';
-            debugging("cURL request for \"$url\" failed, HTTP response code: $reason", DEBUG_ALL);
+            debugging('cURL request for "' . self::without_credentials($url) . "\" failed, HTTP response code: $reason", DEBUG_ALL);
             return $status ? $this->fail('status', (string) (int) $status) : $this->fail('blocked');
         }
         $this->lasterror = ['code' => '', 'detail' => ''];

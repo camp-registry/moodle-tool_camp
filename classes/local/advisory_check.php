@@ -142,7 +142,7 @@ class advisory_check {
     protected static function read_repository(array $repo, array &$seen): array {
         $result = [
             'name' => $repo['name'],
-            'url' => self::public_address($repo['url']),
+            'url' => http::without_credentials($repo['url']),
             'ok' => true,
             'reason' => '',
             'detail' => '',
@@ -155,15 +155,5 @@ class advisory_check {
         }
         $result['advisories'] = advisory_store::save_feed($repo['name'], $feed, $seen);
         return $result;
-    }
-
-    /**
-     * A repository's address without the user name and password it can contain.
-     *
-     * @param string $url
-     * @return string
-     */
-    protected static function public_address(string $url): string {
-        return preg_replace('~^(https?://)[^/?#]*@~i', '$1', $url);
     }
 }

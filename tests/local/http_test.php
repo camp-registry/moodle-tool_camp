@@ -151,6 +151,20 @@ final class http_test extends \advanced_testcase {
     }
 
     /**
+     * The debugging note about a failed request leaves out a user name and password in the address.
+     */
+    public function test_get_error_note_without_credentials(): void {
+        $this->resetAfterTest();
+        $registry = fixture_registry::install();
+        $registry->set_response('https://user:pass@registry.example/hello', 'Not here', 404);
+
+        $this->assertFalse(\core\di::get(http::class)->get('https://user:pass@registry.example/hello'));
+        $this->assertDebuggingCalled('cURL request for "https://registry.example/hello" failed, '
+            . "HTTP response code: HTTP/1.1 404 Fixture\r\n");
+        $this->assertSame('https://registry.example/a?b=c@d', http::without_credentials('https://registry.example/a?b=c@d'));
+    }
+
+    /**
      * A cURL error is a failure.
      */
     public function test_get_curl_error(): void {

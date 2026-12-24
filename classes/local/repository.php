@@ -55,8 +55,8 @@ class repository {
      * "|minstability=stable|rc|beta|alpha"
      * fields. Blank lines and lines starting with # are ignored, as are
      * malformed lines (with a developer debugging note). HTTPS is
-     * enforced; plain http is permitted only in developer debug mode so a
-     * locally served repository can be tested.
+     * enforced; plain http is permitted only on a site that is set to
+     * developer debugging, so a locally served repository can be tested.
      *
      * @param bool $notes make the debugging note about a line that is ignored
      * @return array repository name => ['name', 'url', 'token', 'mintier', 'minstability']
@@ -71,16 +71,16 @@ class repository {
             $parts = array_map('trim', explode('|', $line));
             if (count($parts) < 2 || !preg_match('/^[a-zA-Z0-9_-]+$/', $parts[0])) {
                 if ($notes) {
-                    debugging('tool_camp: ignoring malformed repository line: ' . $line, DEBUG_DEVELOPER);
+                    debugging('tool_camp: ignoring malformed repository line: ' . self::without_secrets($line), DEBUG_DEVELOPER);
                 }
                 continue;
             }
             $url = rtrim($parts[1], '/');
             $ishttps = strpos($url, 'https://') === 0;
-            $isdevhttp = strpos($url, 'http://') === 0 && debugging('', DEBUG_DEVELOPER);
+            $isdevhttp = strpos($url, 'http://') === 0 && self::is_developer_site();
             if (!$ishttps && !$isdevhttp) {
                 if ($notes) {
-                    debugging('tool_camp: ignoring non-https repository line: ' . $line, DEBUG_DEVELOPER);
+                    debugging('tool_camp: ignoring non-https repository line: ' . self::without_secrets($line), DEBUG_DEVELOPER);
                 }
                 continue;
             }
@@ -103,6 +103,34 @@ class repository {
             }
         }
         return $repos;
+    }
+
+    /**
+     * Whether the site is set to developer debugging.
+     *
+     * The setting is read, not the level in force. Moodle raises the level for the run of a
+     * scheduled task that failed last time, and the advisory check fails when a feed cannot
+     * be read. A plain http line must not come into use on a production site that way.
+     *
+     * @return bool
+     */
+    protected static function is_developer_site(): bool {
+        return ((int) get_config('core', 'debug') & DEBUG_DEVELOPER) === DEBUG_DEVELOPER;
+    }
+
+    /**
+     * A repository line as a debugging note can show it: without its access token, and
+     * without a user name and password in its address.
+     *
+     * A note is also written to the task log of a site that has debugging off, in the run
+     * of a scheduled task that failed last time.
+     *
+     * @param string $line
+     * @return string
+     */
+    protected static function without_secrets(string $line): string {
+        $line = preg_replace('/token=[^|]*/i', 'token=(not shown)', $line);
+        return http::without_credentials($line);
     }
 
     /**
