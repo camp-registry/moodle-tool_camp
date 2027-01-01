@@ -31,6 +31,16 @@ use tool_camp\tests\fixture_registry;
  */
 final class advisory_store_test extends \advanced_testcase {
     /**
+     * Days without a complete check count from what each test stores, not from the day the PHPUnit site was installed.
+     */
+    #[\Override]
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        unset_config('checkssince', 'tool_camp');
+    }
+
+    /**
      * An entry has the documented keys, and entries are sorted by the date of the report.
      */
     public function test_entries(): void {

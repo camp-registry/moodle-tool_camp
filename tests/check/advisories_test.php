@@ -39,6 +39,16 @@ final class advisories_test extends \advanced_testcase {
     protected const FEED = fixture_registry::URL . '/security-advisories.json';
 
     /**
+     * Days without a complete check count from what each test stores, not from the day the PHPUnit site was installed.
+     */
+    #[\Override]
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        unset_config('checkssince', 'tool_camp');
+    }
+
+    /**
      * Moodle finds the check, and it links to the advisories page.
      */
     public function test_registration(): void {

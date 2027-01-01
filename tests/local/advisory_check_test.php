@@ -37,6 +37,16 @@ final class advisory_check_test extends \advanced_testcase {
     protected const AFFECTING = ['EXAMPLE-2026-0001', 'EXAMPLE-2026-0002', 'EXAMPLE-2026-0003'];
 
     /**
+     * Days without a complete check count from what each test stores, not from the day the PHPUnit site was installed.
+     */
+    #[\Override]
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        unset_config('checkssince', 'tool_camp');
+    }
+
+    /**
      * A run that read every feed is complete, at the clock's time.
      */
     public function test_complete(): void {

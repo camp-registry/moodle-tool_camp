@@ -36,6 +36,16 @@ final class advisories_page_test extends \advanced_testcase {
     protected const FEED = fixture_registry::URL . '/security-advisories.json';
 
     /**
+     * Days without a complete check count from what each test stores, not from the day the PHPUnit site was installed.
+     */
+    #[\Override]
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        unset_config('checkssince', 'tool_camp');
+    }
+
+    /**
      * Before the first check the page says that there was none.
      */
     public function test_never_checked(): void {

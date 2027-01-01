@@ -39,6 +39,8 @@ final class advisory_notice_test extends \advanced_testcase {
         $this->resetAfterTest();
         // The Moodle app's plugin adds a paragraph about the app to HTML emails.
         set_config('enablemobilewebservice', 0);
+        // Days without a complete check count from what each test stores, not from the day the PHPUnit site was installed.
+        unset_config('checkssince', 'tool_camp');
     }
 
     /**

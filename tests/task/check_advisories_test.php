@@ -35,6 +35,16 @@ final class check_advisories_test extends \advanced_testcase {
     protected const FETCHED = 'tool_camp: repository "example" (https://registry.example): fetched, advisories in the feed: 7.';
 
     /**
+     * Days without a complete check count from what each test stores, not from the day the PHPUnit site was installed.
+     */
+    #[\Override]
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        unset_config('checkssince', 'tool_camp');
+    }
+
+    /**
      * A complete check prints what it did and does not fail, with new advisories and without.
      */
     public function test_complete(): void {
